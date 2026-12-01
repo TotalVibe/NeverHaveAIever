@@ -48,7 +48,7 @@ Clearing the site's data, using a private window, or switching browsers asks the
 
 While a game is active, supported browsers keep the screen awake. The wake lock is released when you return to the game selector and reacquired when you return to the tab.
 
-The **Customize** screen lets you choose an intensity and select audience options or describe your group. Audience selections and the group description are preview-only. The selected intensity changes the spicy question pool for the current session only.
+The **Customize** screen lets you choose an intensity, select audience options, or describe your group. The selected options and description locally prioritize relevant prompts without excluding the rest; this keyword matching is approximate, not AI. They are not saved or sent anywhere. The selected intensity changes the spicy question pool for the current session only.
 
 ## Run locally
 
@@ -79,6 +79,7 @@ The app reads the sheet as a public CSV at startup. Set the sheet's general acce
 - `questions.js`: question banks for each category and intensity. Each question can carry its own emoji, which becomes the card's background watermark.
 - `content-bank.csv`: import-ready copy of the complete initial prompt bank.
 - `content-source.js`: Google Sheets CSV loader, schema validation, and bundled-data fallback.
+- `prompt-matching.js`: local-only keyword matching for Customize preferences.
 - `sound.js`, `confetti.js`: sound effects and the confetti burst.
 - `privacy.html`: the privacy page.
 - `images/`: reaction and decoration images.

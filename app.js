@@ -1,5 +1,6 @@
 import { CATEGORIES, DARE_CATEGORIES } from './questions.js?v=20';
 import { loadPromptBank } from './content-source.js?v=1';
+import { createCustomizationProfile, pickWeightedPromptIndex } from './prompt-matching.js?v=1';
 import { sounds } from './sound.js?v=4';
 import { ConfettiEngine } from './confetti.js';
 
@@ -159,6 +160,7 @@ class NeverHaveIEverApp {
     this.confetti = new ConfettiEngine('confetti-canvas');
     this.categories = CATEGORIES;
     this.promptBank = promptBank;
+    this.customizationProfile = createCustomizationProfile();
     this.spicyLevel = this.loadSavedSpicyLevel();
     this.questions = this.loadQuestions();
     this.usedQuestions = {
@@ -351,7 +353,13 @@ class NeverHaveIEverApp {
     return sources.flatMap(([category, list]) => list.map((item) => {
       const text = typeof item === 'string' ? item : item.text;
       const emoji = typeof item === 'string' ? undefined : item.emoji;
-      return { text: toMostLikely(text), emoji: emoji ?? this.getCategoryEmoji(category), tagName: this.getCardCategoryName(category), source: category };
+      return {
+        text: toMostLikely(text),
+        matchText: text,
+        emoji: emoji ?? this.getCategoryEmoji(category),
+        tagName: this.getCardCategoryName(category),
+        source: category
+      };
     }));
   }
 
@@ -364,7 +372,7 @@ class NeverHaveIEverApp {
     }
 
     const available = list.filter((_, idx) => !used.has(idx));
-    const randomIdx = Math.floor(Math.random() * available.length);
+    const randomIdx = pickWeightedPromptIndex(available, this.customizationProfile);
     const chosenQuestion = available[randomIdx];
 
     const originalIdx = list.indexOf(chosenQuestion);
@@ -2487,14 +2495,11 @@ class NeverHaveIEverApp {
 
   drawDare() {
     if (this.dareBag.length === 0) {
-      // Shuffled bag: every dare comes up once before any repeats
+      // Refill only when every dare at this intensity has been used once.
       this.dareBag = [...this.promptBank.daresByLevel[this.spicyLevel]];
-      for (let i = this.dareBag.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [this.dareBag[i], this.dareBag[j]] = [this.dareBag[j], this.dareBag[i]];
-      }
     }
-    return this.dareBag.pop();
+    const index = pickWeightedPromptIndex(this.dareBag, this.customizationProfile);
+    return this.dareBag.splice(index, 1)[0];
   }
 
   showShotDares() {
@@ -2502,14 +2507,14 @@ class NeverHaveIEverApp {
     const dares = this.spicyLevel === 'unhinged'
       ? ['sexual', 'chaotic', 'safe'].map((tier) => {
         const pool = darePool.filter((dare) => dare.tier === tier);
-        return pool[Math.floor(Math.random() * pool.length)];
+        return pool[pickWeightedPromptIndex(pool, this.customizationProfile)];
       }).sort(() => Math.random() - 0.5)
       : [...new Set(darePool.map((dare) => dare.category))]
         .sort(() => Math.random() - 0.5)
         .slice(0, 3)
         .map((key) => {
           const pool = darePool.filter((dare) => dare.category === key);
-          return pool[Math.floor(Math.random() * pool.length)];
+          return pool[pickWeightedPromptIndex(pool, this.customizationProfile)];
         });
     // Three hues spread around the colour wheel (with a little drift), one per card:
     // the faces, borders and frame lines tint subtly with the card's own hue.
@@ -2983,6 +2988,11 @@ class NeverHaveIEverApp {
       const levelChanged = selectedLevel !== this.spicyLevel;
       this.spicyLevel = selectedLevel;
       this.updateSpicyLevelPresentation();
+      const selectedAudiences = [...this.customiseModal.querySelectorAll('.customise-audience-option')]
+        .filter((option) => option.getAttribute('aria-pressed') === 'true')
+        .map((option) => option.textContent.trim());
+      const groupDescription = this.customiseModal.querySelector('.customise-group-description').value.trim();
+      this.customizationProfile = createCustomizationProfile(selectedAudiences, groupDescription);
       if (levelChanged) {
         this.questions.spicy = [...this.promptBank.questionLevels[selectedLevel]];
       }
