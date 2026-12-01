@@ -1,4 +1,5 @@
-import { CATEGORIES, QUESTIONS, SPICY_QUESTION_LEVELS, SHOT_DARES_BY_LEVEL, DARE_CATEGORIES } from './questions.js?v=20';
+import { CATEGORIES, DARE_CATEGORIES } from './questions.js?v=20';
+import { loadPromptBank } from './content-source.js?v=1';
 import { sounds } from './sound.js?v=4';
 import { ConfettiEngine } from './confetti.js';
 
@@ -69,6 +70,15 @@ const COCKTAIL_SVG = '<svg viewBox="0 0 24 24"><path d="M4.5 4.5h15L12 12z" /><p
 function swapPersonWords(text, forms) {
   return text.replace(/\b(I'm|I've|I'd|I'll|I|myself|my|mine|me)\b/g, (match) => forms[match] ?? match);
 }
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+}
 const SHOT_PERSON = { I: 'you', "I'm": "you're", "I've": "you've", "I'd": "you'd", "I'll": "you'll", myself: 'yourself', my: 'your', mine: 'yours', me: 'you' };
 const MOST_LIKELY_PERSON = { I: 'they', "I'm": "they're", "I've": "they've", "I'd": "they'd", "I'll": "they'll", myself: 'themselves', my: 'their', mine: 'theirs', me: 'them' };
 // "Never have I ever X" becomes "Who's most likely… to have X"; the card shows the prefix and this line
@@ -112,7 +122,7 @@ function emojiMarkup(text) {
     } else if (FLUENT_CODES.has(hex)) {
       html += `<img class="emoji-img" src="images/fluent/${hex}.webp" alt="${ch}">`;
     } else {
-      html += ch;
+      html += escapeHtml(ch);
     }
   }
   return html;
@@ -145,9 +155,10 @@ const SPICY_LEVEL_EMOJIS = {
 };
 
 class NeverHaveIEverApp {
-  constructor() {
+  constructor(promptBank) {
     this.confetti = new ConfettiEngine('confetti-canvas');
     this.categories = CATEGORIES;
+    this.promptBank = promptBank;
     this.spicyLevel = this.loadSavedSpicyLevel();
     this.questions = this.loadQuestions();
     this.usedQuestions = {
@@ -253,10 +264,10 @@ class NeverHaveIEverApp {
 
   loadQuestions() {
     return {
-      spicy: [...SPICY_QUESTION_LEVELS[this.spicyLevel]],
-      cringe: [...QUESTIONS.cringe],
-      party: [...QUESTIONS.party],
-      wholesome: [...QUESTIONS.wholesome]
+      spicy: [...this.promptBank.questionLevels[this.spicyLevel]],
+      cringe: [...this.promptBank.questions.cringe],
+      party: [...this.promptBank.questions.party],
+      wholesome: [...this.promptBank.questions.wholesome]
     };
   }
 
@@ -959,7 +970,7 @@ class NeverHaveIEverApp {
         return;
       }
       this.spicyLevel = nextLevel;
-      this.questions.spicy = [...SPICY_QUESTION_LEVELS[nextLevel]];
+      this.questions.spicy = [...this.promptBank.questionLevels[nextLevel]];
       this.updateSpicyLevelPresentation();
       this.swipeCount = 0;
       this.doneItCount = 0;
@@ -1340,7 +1351,7 @@ class NeverHaveIEverApp {
     card.dataset.sourceCategory = question.source ?? data.sourceCategory ?? data.category;
     card.style.setProperty('--card-emoji', cardEmoji);
 
-    const cleanQuestion = question.text.replace(/^Never have I ever /i, '');
+    const cleanQuestion = escapeHtml(question.text.replace(/^Never have I ever /i, ''));
 
     card.innerHTML = `
       <div class="card-inner">
@@ -2409,7 +2420,7 @@ class NeverHaveIEverApp {
       const nextLevel = SPICY_LEVELS[SPICY_LEVELS.indexOf(this.spicyLevel) + 1];
       if (nextLevel) {
         this.spicyLevel = nextLevel;
-        this.questions.spicy = [...SPICY_QUESTION_LEVELS[nextLevel]];
+        this.questions.spicy = [...this.promptBank.questionLevels[nextLevel]];
         this.dareBag = [];
         this.updateSpicyLevelPresentation();
       }
@@ -2477,7 +2488,7 @@ class NeverHaveIEverApp {
   drawDare() {
     if (this.dareBag.length === 0) {
       // Shuffled bag: every dare comes up once before any repeats
-      this.dareBag = [...SHOT_DARES_BY_LEVEL[this.spicyLevel]];
+      this.dareBag = [...this.promptBank.daresByLevel[this.spicyLevel]];
       for (let i = this.dareBag.length - 1; i > 0; i -= 1) {
         const j = Math.floor(Math.random() * (i + 1));
         [this.dareBag[i], this.dareBag[j]] = [this.dareBag[j], this.dareBag[i]];
@@ -2487,7 +2498,7 @@ class NeverHaveIEverApp {
   }
 
   showShotDares() {
-    const darePool = SHOT_DARES_BY_LEVEL[this.spicyLevel];
+    const darePool = this.promptBank.daresByLevel[this.spicyLevel];
     const dares = this.spicyLevel === 'unhinged'
       ? ['sexual', 'chaotic', 'safe'].map((tier) => {
         const pool = darePool.filter((dare) => dare.tier === tier);
@@ -2679,7 +2690,7 @@ class NeverHaveIEverApp {
     const prevCardData = this.cardHistory[this.cardHistory.length - 1];
     if (prevCardData.cardType === 'level-up' && prevCardData.spicyLevel !== this.spicyLevel) {
       this.spicyLevel = prevCardData.spicyLevel;
-      this.questions.spicy = [...SPICY_QUESTION_LEVELS[this.spicyLevel]];
+      this.questions.spicy = [...this.promptBank.questionLevels[this.spicyLevel]];
       this.updateSpicyLevelPresentation();
     }
 
@@ -2973,7 +2984,7 @@ class NeverHaveIEverApp {
       this.spicyLevel = selectedLevel;
       this.updateSpicyLevelPresentation();
       if (levelChanged) {
-        this.questions.spicy = [...SPICY_QUESTION_LEVELS[selectedLevel]];
+        this.questions.spicy = [...this.promptBank.questionLevels[selectedLevel]];
       }
       return true;
     };
@@ -3626,6 +3637,6 @@ class NeverHaveIEverApp {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  new NeverHaveIEverApp();
+window.addEventListener('DOMContentLoaded', async () => {
+  new NeverHaveIEverApp(await loadPromptBank());
 });
