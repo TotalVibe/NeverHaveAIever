@@ -1,6 +1,6 @@
 import { CATEGORIES, DARE_CATEGORIES } from './questions.js?v=20';
-import { loadPromptBank } from './content-source.js?v=1';
-import { createCustomizationProfile, pickWeightedPromptIndex } from './prompt-matching.js?v=1';
+import { loadPromptBank } from './content-source.js?v=2';
+import { createCustomizationProfile, pickWeightedPromptIndex } from './prompt-matching.js?v=2';
 import { sounds } from './sound.js?v=4';
 import { ConfettiEngine } from './confetti.js';
 
@@ -353,10 +353,12 @@ class NeverHaveIEverApp {
     return sources.flatMap(([category, list]) => list.map((item) => {
       const text = typeof item === 'string' ? item : item.text;
       const emoji = typeof item === 'string' ? undefined : item.emoji;
+      const tags = typeof item === 'string' ? undefined : item.tags;
       return {
         text: toMostLikely(text),
         matchText: text,
         emoji: emoji ?? this.getCategoryEmoji(category),
+        tags,
         tagName: this.getCardCategoryName(category),
         source: category
       };

@@ -48,7 +48,7 @@ Clearing the site's data, using a private window, or switching browsers asks the
 
 While a game is active, supported browsers keep the screen awake. The wake lock is released when you return to the game selector and reacquired when you return to the tab.
 
-The **Customize** screen lets you choose an intensity, select audience options, or describe your group. The selected options and description locally prioritize relevant prompts without excluding the rest; this keyword matching is approximate, not AI. They are not saved or sent anywhere. The selected intensity changes the spicy question pool for the current session only.
+The **Customize** screen lets you choose an intensity, select audience options, or describe your group. Matching tagged prompts are shown first, followed by keyword matches and general prompts; parenting-tagged prompts are only eligible when Family and Couples are both selected or the description explicitly mentions parenting or kids. This matching runs locally, is approximate, and is not AI. Your selections and description are not saved or sent anywhere. The selected intensity changes the spicy question pool for the current session only.
 
 ## Run locally
 
@@ -64,12 +64,25 @@ Then open <http://localhost:3000> in a browser.
 
 The complete prompt bank is in [`content-bank.csv`](./content-bank.csv), ready to import into the [game content sheet](https://docs.google.com/spreadsheets/d/1dWzE_-l4m1GKSitoKVYqiNGwAW85TZj774YvJkSQe6o/edit?usp=sharing). In Google Sheets, use **File → Import → Upload** and import the CSV into the `Content` tab, replacing its empty contents.
 
-Keep the header row and column order unchanged: `type`, `category`, `level`, `tier`, `text`, `emoji`. Use one row per prompt:
+Keep the first six columns and their order unchanged: `type`, `category`, `level`, `tier`, `text`, `emoji`. An optional seventh column named `tags` can contain pipe-separated, namespaced tags such as `audience:queer_women|context:dating`. The app accepts both the six-column and seven-column formats, so deploy the updated app before adding `tags`. Use one row per prompt:
 
 - Questions use `type=question` and the category `spicy`, `cringe`, `party`, or `wholesome`. Spicy questions also need a `level` of `cheeky`, `spicy`, or `unhinged`; leave `level` blank for the other question categories.
 - Dares use `type=dare`, a level of `cheeky`, `spicy`, or `unhinged`, and one of the existing dare categories: `dance`, `perform`, `silly`, `sport`, `social`, `style`, `mind`, `flirt`, or `money`.
 - Unhinged dares also need a `tier` of `sexual`, `chaotic`, or `safe`. Leave `tier` blank for other rows. Keep at least one dare in each Unhinged tier.
 - Put the prompt sentence in `text`; `emoji` is optional. Leave fields blank when the schema says they do not apply.
+- Tags describe the prompt, not players. Use only `audience:`, `context:`, `combo:`, or `custom:` namespaces with lowercase letters, numbers, and underscores. Leave generic prompts' tags blank. Useful audience tags include `audience:men`, `audience:women`, `audience:lgbtq`, `audience:couples`, `audience:coworkers`, `audience:family`, `audience:queer_women`, `audience:queer_men`, `audience:lesbian_women`, and `audience:gay_men`. Combination tags include `combo:lgbtq_women`, `combo:lgbtq_men`, `combo:lgbtq_coworkers`, and `combo:family_couples`. Context tags include `context:dating`, `context:workplace`, `context:family_dynamics`, `context:parenting`, `context:friendship`, and `context:group_chat`. Do not infer identity, anatomy, or preferences from one another; only tag a prompt when its wording genuinely fits.
+- Selecting LGBTQ+ with Mostly women prioritizes queer-women combination tags and treats lesbian-specific tags as a secondary match; writing “lesbians” in the group description makes those specific tags an exact match. LGBTQ+ with Mostly men works similarly for gay-men tags.
+- `custom:theme_1` and `custom:theme_2` are reserved for future, explicitly defined themes. Do not assign them during this backfill or use them as coded labels.
+- `context:parenting` is for adult parenting topics. Those prompts are hidden unless Family and Couples are both selected or the group description explicitly mentions parenting, parents, kids, or children. Children are not players.
+- To have Gemini tag the existing rows, ask it to add only a `tags` column and fill it without changing any existing values. Have it preserve all 582 prompt rows and review the result before relying on it. Do not add blank prompt rows. The sheet and its CSV feed are public, so tags must not contain personal or sensitive information.
+
+Copy this prompt into Gemini to prepare the tag column:
+
+> In the `Content` tab of my Never Have AI Ever Google Sheet, add a final column named `tags` after `emoji` and tag every existing prompt row. Keep the existing 582 prompt rows and preserve every existing cell in `type`, `category`, `level`, `tier`, `text`, and `emoji` exactly as written. Do not rewrite, deduplicate, reorder, or add prompt rows. Use zero or more pipe-separated tags from these namespaces only: `audience:`, `context:`, `combo:`, `custom:`. Use lowercase words and underscores, for example `audience:queer_women|context:dating`. Do not use any `custom:` tags in this backfill; `custom:theme_1` and `custom:theme_2` are reserved for later, explicitly defined themes.
+>
+> Tag only what the prompt itself clearly concerns. General prompts can have a blank `tags` cell. Audience tags: `audience:men`, `audience:women`, `audience:lgbtq`, `audience:couples`, `audience:coworkers`, `audience:family`, `audience:queer_women`, `audience:queer_men`, `audience:lesbian_women`, `audience:gay_men`. Combination tags: `combo:lgbtq_women`, `combo:lgbtq_men`, `combo:lgbtq_coworkers`, `combo:family_couples`. Context tags: `context:dating`, `context:workplace`, `context:family_dynamics`, `context:parenting`, `context:friendship`, `context:group_chat`. Use `context:parenting` only for adult parenting topics; children are not players. Use combination tags only when the prompt clearly fits the whole combination.
+>
+> Do not infer stereotypes, identity, anatomy, or preferences from another tag. Do not add private information, sensitive player data, coded labels, or new prompt text. Leave tags blank when no tag is clearly justified. After tagging, report the number of prompt rows tagged and untagged, confirm that all 582 original rows and their six original columns are unchanged, and flag uncertain rows for my review instead of guessing. Do not share or change the sheet's access settings.
 
 The app reads the sheet as a public CSV at startup. Set the sheet's general access to **Anyone with the link — Viewer**; the prompt content will then be publicly readable, as it is in the game. New edits appear the next time the game loads. If the sheet cannot be fetched or its rows are incomplete or invalid, the game logs the issue and uses its bundled prompt bank instead. `content-source.js` contains the CSV URL if the sheet ever needs to be changed.
 
@@ -78,7 +91,7 @@ The app reads the sheet as a public CSV at startup. Set the sheet's general acce
 - `index.html`, `style.css`, `app.js`: the game. It's a static app with no build step.
 - `questions.js`: question banks for each category and intensity. Each question can carry its own emoji, which becomes the card's background watermark.
 - `content-bank.csv`: import-ready copy of the complete initial prompt bank.
-- `content-source.js`: Google Sheets CSV loader, schema validation, and bundled-data fallback.
+- `content-source.js`: Google Sheets CSV loader, six/seven-column schema validation, tag parsing, and bundled-data fallback.
 - `prompt-matching.js`: local-only keyword matching for Customize preferences.
 - `sound.js`, `confetti.js`: sound effects and the confetti burst.
 - `privacy.html`: the privacy page.

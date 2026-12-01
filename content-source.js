@@ -3,6 +3,9 @@ import { DARE_CATEGORIES, QUESTIONS, SHOT_DARES_BY_LEVEL, SPICY_QUESTION_LEVELS 
 export const CONTENT_CSV_URL = 'https://docs.google.com/spreadsheets/d/1dWzE_-l4m1GKSitoKVYqiNGwAW85TZj774YvJkSQe6o/export?format=csv';
 
 const CSV_HEADERS = ['type', 'category', 'level', 'tier', 'text', 'emoji'];
+const TAG_HEADER = 'tags';
+const TAG_NAMESPACES = new Set(['audience', 'context', 'combo', 'custom']);
+const TAG_PATTERN = /^([a-z]+):[a-z0-9]+(?:_[a-z0-9]+)*$/;
 const QUESTION_CATEGORIES = new Set(['spicy', 'cringe', 'party', 'wholesome']);
 const SPICY_LEVELS = ['cheeky', 'spicy', 'unhinged'];
 const DARE_TIERS = ['sexual', 'chaotic', 'safe'];
@@ -73,56 +76,81 @@ function validateCompleteBank(bank) {
   }
 }
 
+function parsePromptTags(value, rowNumber) {
+  if (!value) return [];
+  const tags = value.split('|').map((tag) => tag.trim());
+  if (tags.some((tag) => !tag || !TAG_PATTERN.test(tag))) {
+    throw new Error(`CSV row ${rowNumber} has an invalid tag; use namespaced tags separated by |.`);
+  }
+  if (tags.some((tag) => !TAG_NAMESPACES.has(tag.split(':')[0]))) {
+    throw new Error(`CSV row ${rowNumber} has an unknown tag namespace.`);
+  }
+  return [...new Set(tags)];
+}
+
 export function parseContentCsv(csv) {
   const rows = parseCsvRows(csv);
   if (rows.length < 2) throw new Error('The Google Sheet has no prompt rows yet.');
 
   const headers = rows[0].map((value) => value.trim().replace(/^\uFEFF/, ''));
-  if (headers.length !== CSV_HEADERS.length || headers.some((value, index) => value !== CSV_HEADERS[index])) {
-    throw new Error(`CSV headers must be exactly: ${CSV_HEADERS.join(', ')}.`);
+  const hasTagsColumn = headers.length === CSV_HEADERS.length + 1
+    && headers[headers.length - 1] === TAG_HEADER;
+  if ((!hasTagsColumn && headers.length !== CSV_HEADERS.length)
+    || CSV_HEADERS.some((value, index) => headers[index] !== value)) {
+    const supportedHeaders = `${CSV_HEADERS.join(', ')} or ${[...CSV_HEADERS, TAG_HEADER].join(', ')}`;
+    throw new Error(`CSV headers must be exactly: ${supportedHeaders}.`);
   }
+  const columnCount = headers.length;
 
   const bank = createEmptyBank();
   const dareCategories = new Set(Object.keys(DARE_CATEGORIES));
-  rows.slice(1).forEach((cells, rowIndex) => {
-    if (cells.length !== CSV_HEADERS.length) {
-      throw new Error(`CSV row ${rowIndex + 2} must have ${CSV_HEADERS.length} columns.`);
+  rows.slice(1).forEach((rowCells, rowIndex) => {
+    const rowNumber = rowIndex + 2;
+    const cells = hasTagsColumn && rowCells.length === CSV_HEADERS.length
+      ? [...rowCells, '']
+      : rowCells;
+    if (cells.length !== columnCount) {
+      throw new Error(`CSV row ${rowNumber} must have ${columnCount} columns.`);
     }
-    const [type, category, level, tier, text, emoji] = cells.map((value) => value.trim());
-    if (!text) throw new Error(`CSV row ${rowIndex + 2} has no prompt text.`);
+    const [type, category, level, tier, text, emoji, rawTags] = cells.map((value) => value.trim());
+    const tags = hasTagsColumn ? parsePromptTags(rawTags, rowNumber) : [];
+    if (!text) throw new Error(`CSV row ${rowNumber} has no prompt text.`);
 
     if (type === 'question') {
       if (!QUESTION_CATEGORIES.has(category)) {
-        throw new Error(`CSV row ${rowIndex + 2} has an unknown question category.`);
+        throw new Error(`CSV row ${rowNumber} has an unknown question category.`);
       }
-      if (tier) throw new Error(`CSV row ${rowIndex + 2}: question rows cannot have a dare tier.`);
-      const question = emoji ? { text, emoji } : { text };
+      if (tier) throw new Error(`CSV row ${rowNumber}: question rows cannot have a dare tier.`);
+      const question = { text };
+      if (emoji) question.emoji = emoji;
+      if (tags.length) question.tags = tags;
       if (category === 'spicy') {
         if (!SPICY_LEVELS.includes(level)) {
-          throw new Error(`CSV row ${rowIndex + 2} needs a valid level for spicy questions.`);
+          throw new Error(`CSV row ${rowNumber} needs a valid level for spicy questions.`);
         }
         bank.questionLevels[level].push(question);
       } else {
-        if (level) throw new Error(`CSV row ${rowIndex + 2}: only spicy questions can have a level.`);
+        if (level) throw new Error(`CSV row ${rowNumber}: only spicy questions can have a level.`);
         bank.questions[category].push(question);
       }
       return;
     }
 
-    if (type !== 'dare') throw new Error(`CSV row ${rowIndex + 2} has an unknown prompt type.`);
+    if (type !== 'dare') throw new Error(`CSV row ${rowNumber} has an unknown prompt type.`);
     if (!SPICY_LEVELS.includes(level)) {
-      throw new Error(`CSV row ${rowIndex + 2} needs a valid intensity for dares.`);
+      throw new Error(`CSV row ${rowNumber} needs a valid intensity for dares.`);
     }
     if (!dareCategories.has(category)) {
-      throw new Error(`CSV row ${rowIndex + 2} has an unknown dare category.`);
+      throw new Error(`CSV row ${rowNumber} has an unknown dare category.`);
     }
     if (level === 'unhinged' ? !DARE_TIERS.includes(tier) : Boolean(tier)) {
-      throw new Error(`CSV row ${rowIndex + 2} has an invalid dare tier for ${level}.`);
+      throw new Error(`CSV row ${rowNumber} has an invalid dare tier for ${level}.`);
     }
 
     const dare = { text, category };
     if (tier) dare.tier = tier;
     if (emoji) dare.emoji = emoji;
+    if (tags.length) dare.tags = tags;
     bank.daresByLevel[level].push(dare);
   });
 
