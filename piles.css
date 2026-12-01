@@ -473,6 +473,21 @@
   to { --shot-p: 100%; }
 }
 
+.shot-slot.is-shuffling .shot-card-back {
+  animation: shuffle-current 650ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.shot-slot.is-shuffling .deck-card-layer {
+  animation: shuffle-layer 650ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shot-slot.is-shuffling .shot-card-back,
+  .shot-slot.is-shuffling .deck-card-layer {
+    animation: none;
+  }
+}
+
 /* Intro card back: five shot glasses in an arch above the crest, then the blurb and START */
 
 .shot-arch {
@@ -3224,14 +3239,9 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .shot-controls {
 
 /* ===== Revisions 58: dare screen balance ===== */
 
-/* Widescreen: the revealed card draws at x1.5 scale, so the pick-again tokens and
-   the dare text are set small here to land at the intended on-screen size */
+/* Widescreen: the revealed card draws at x1.5 scale, so keep its pick-again token compact */
 
 @media (min-width: 1024px) {
-  body.mode-shot-dare .shot-dare-text {
-    font-size: clamp(0.75rem, 8cqw, 1.9rem);
-  }
-
   body.mode-shot-dare .dare-again {
     padding: 5px 10px;
     gap: 6px;
@@ -3576,7 +3586,7 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .shot-controls {
 /* The dare sentence sits directly on the bright face: dark ink instead of the
    light text the dark cards needed. */
 
-.shot-dare .shot-dare-text {
+body.mode-shot-dare .shot-dare .shot-dare-text {
   color: #17112b;
   text-shadow: none;
 }
@@ -4097,14 +4107,14 @@ body.entry-instant .point-arch svg {
 
 .point-arch > :nth-child(2) svg,
 .point-arch > :nth-child(3) {
-  --arch-y: clamp(-13px, -2.4cqi, -5px);
+  --arch-y: clamp(-16px, -3cqi, -7px);
 }
 
-/* The man hands on the outer ends sit a touch lower, widening the gap to the women */
+/* The woman hands on the outer ends sit a touch lower, widening the gap to the men */
 
 .point-arch > :nth-child(1) svg,
 .point-arch > :nth-child(4) {
-  --arch-y: clamp(11px, 2.4cqi, 26px);
+  --arch-y: clamp(13px, 3cqi, 30px);
 }
 
 /* The 3s delay holds the first keyframe (the repose fan) via `backwards`,
@@ -4299,7 +4309,7 @@ body.mode-shot-dare .game-card.intro-card::after {
   padding: clamp(16px, 4cqw, 32px) clamp(14px, 4cqw, 30px) clamp(64px, 18cqw, 100px);
 }
 
-.shot-dare .shot-dare-text {
+body.mode-shot-dare .shot-dare .shot-dare-text {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
@@ -4307,7 +4317,7 @@ body.mode-shot-dare .game-card.intro-card::after {
   width: 100%;
   min-height: 0;
   overflow: hidden;
-  font-size: clamp(1.25rem, 9cqw, 4.5rem);
+  font-size: clamp(1.9rem, 18cqw, 6.5rem);
   line-height: 1.15;
   overflow-wrap: normal;
   word-break: normal;

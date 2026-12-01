@@ -25,7 +25,7 @@ const GAME_MODE_LABELS = {
 const SHOT_FLIP_MS = 700;
 const SHOT_SENTENCE_MS = 6000;
 const SHOT_EXIT_MS = 650;
-const SHOT_RESTART_DELAY_MS = 2000;
+const SHOT_RESTART_DELAY_MS = 1000;
 // The Space key cue shown on the widescreen buttons
 const KEY_CUE = '<kbd class="key-cue">SPACE</kbd>';
 // Order of the deck screen, left to right
@@ -1265,8 +1265,8 @@ class NeverHaveIEverApp {
       return `<div class="beer-arch" aria-hidden="true"><span class="arch-flip">${BEER_MUG_SVG}</span><span class="beer-pair">${COCKTAIL_SVG}${BEER_MUG_SVG}</span></div><div class="emblem-sub">Swipe to Reveal</div>`;
     }
     if (this.gameMode === 'most-likely') {
-      // Man and woman hands alternating on the arch; the left two are mirrored
-      return `<div class="point-arch" aria-hidden="true"><span class="arch-flip">${MAN_HAND_SVG}</span><span class="arch-flip">${WOMAN_HAND_SVG}</span>${WOMAN_HAND_SVG}${MAN_HAND_SVG}</div><div class="emblem-sub">Swipe to Reveal</div>`;
+      // Women on the outside, men inside; the left two hands are mirrored
+      return `<div class="point-arch" aria-hidden="true"><span class="arch-flip">${WOMAN_HAND_SVG}</span><span class="arch-flip">${MAN_HAND_SVG}</span>${MAN_HAND_SVG}${WOMAN_HAND_SVG}</div><div class="emblem-sub">Swipe to Reveal</div>`;
     }
     return '<div class="emblem-sub">Swipe to Reveal</div>';
   }
@@ -2111,6 +2111,7 @@ class NeverHaveIEverApp {
   clearShotTimers() {
     this.shotTimers.forEach(clearTimeout);
     this.shotTimers = [];
+    this.shotSlot?.classList.remove('is-shuffling');
   }
 
   scheduleShot(fn, ms) {
@@ -2121,7 +2122,7 @@ class NeverHaveIEverApp {
     this.shotTimers.push(timer);
   }
 
-  // intro → playing → celebrating (cheers) → dare → revealed → playing ...
+  // intro → playing → celebrating (cheers) → dare → revealed → restart → playing ...
   setShotPhase(phase) {
     this.shotPhase = phase;
     const showingDares = phase === 'dare' || phase === 'revealed';
@@ -2180,7 +2181,10 @@ class NeverHaveIEverApp {
     if (!this.shotSlot.querySelector('.deck-layers-container')) {
       this.shotSlot.prepend(this.buildDeckLayers());
     }
-    if (withClock) this.ensureShotCardBack();
+    if (withClock) {
+      this.ensureShotCardBack();
+      this.shotSlot.querySelector('.shot-card-back')?.setAttribute('aria-hidden', 'true');
+    }
     else this.shotSlot.querySelector('.shot-card-back')?.remove();
     const startsFaceDown = faceDown || withClock;
     const card = this.createCardElement({
@@ -2203,12 +2207,18 @@ class NeverHaveIEverApp {
       const copy = document.createElement('span');
       copy.className = 'shot-prompt-copy';
       const words = prompt.textContent.trim().split(/\s+/);
-      const wordStep = words.length > 1 ? Math.min(90, 1200 / (words.length - 1)) : 0;
+      const wordStep = words.length > 1 ? Math.min(70, 1000 / (words.length - 1)) : 0;
       words.forEach((word, index) => {
         const wordElement = document.createElement('span');
         wordElement.className = 'shot-prompt-word';
-        wordElement.textContent = word;
-        wordElement.style.animationDelay = `${SHOT_FLIP_MS + index * wordStep}ms`;
+        Array.from(word).forEach((letter, letterIndex) => {
+          const letterElement = document.createElement('span');
+          letterElement.className = 'shot-prompt-letter';
+          letterElement.textContent = letter;
+          letterElement.style.animationDelay =
+            `${SHOT_FLIP_MS + index * wordStep + letterIndex * 18}ms`;
+          wordElement.append(letterElement);
+        });
         copy.append(wordElement);
         if (index < words.length - 1) copy.append(document.createTextNode(' '));
       });
@@ -2239,7 +2249,7 @@ class NeverHaveIEverApp {
     const back = this.createCardElement({
       category: 'spicy',
       text: { text: 'Shots & Dares', emoji: '🥃' },
-      showCustomise: true
+      showCustomise: false
     }, 'next', true);
     back.classList.add('shot-card-back');
     back.setAttribute('aria-hidden', 'true');
@@ -2282,6 +2292,19 @@ class NeverHaveIEverApp {
     this.showShotCard({ tag: 'Shots & Dares', emoji: '🥃', faceDown: true, animate: !instantEntry });
     this.setShotPhase('intro');
     this.resetIdleHint();
+  }
+
+  showShotRestartBack() {
+    this.clearShotTimers();
+    this.shotDares.onanimationend = null;
+    this.shotDares.classList.remove('is-entering', 'is-entering-active', 'is-exiting');
+    this.shotDares.hidden = true;
+    this.ensureShotCardBack();
+    this.shotPromptResizeObserver?.disconnect();
+    this.shotPromptResizeObserver = null;
+    this.shotSlot.querySelector('.game-card:not(.shot-card-back)')?.remove();
+    this.shotSlot.querySelector('.shot-card-back')?.removeAttribute('aria-hidden');
+    this.setShotPhase('restart');
   }
 
   startShotRound() {
@@ -2384,6 +2407,26 @@ class NeverHaveIEverApp {
     });
     this.setShotPhase('dare');
     this.setDareFocus(1);
+    this.shotDareCards.forEach((card) => this.fitShotDareText(card));
+  }
+
+  fitShotDareText(card) {
+    const text = card.querySelector('.shot-dare-text');
+    if (!text?.clientWidth || !text.clientHeight) return;
+
+    text.style.removeProperty('font-size');
+    let minSize = 14;
+    let maxSize = parseFloat(getComputedStyle(text).fontSize);
+    const fits = () => text.scrollHeight <= text.clientHeight && text.scrollWidth <= text.clientWidth;
+
+    if (fits()) return;
+    for (let i = 0; i < 10; i += 1) {
+      const size = (minSize + maxSize) / 2;
+      text.style.fontSize = `${size}px`;
+      if (fits()) minSize = size;
+      else maxSize = size;
+    }
+    text.style.fontSize = `${minSize}px`;
   }
 
   // Moves the highlight between the three dare cards (arrow keys, or a swipe on phones).
@@ -2405,6 +2448,7 @@ class NeverHaveIEverApp {
       if (other !== card) other.classList.add('is-dimmed');
     });
     this.setShotPhase('revealed');
+    this.fitShotDareText(card);
     sounds.playSnapBack();
   }
 
@@ -2414,6 +2458,7 @@ class NeverHaveIEverApp {
     this.shotDareCards.forEach((card) => card.classList.remove('is-revealed', 'is-dimmed'));
     this.setShotPhase('dare');
     this.setDareFocus(this.dareFocus);
+    this.shotDareCards.forEach((card) => this.fitShotDareText(card));
   }
 
   // The action button, and Enter or Space, go forward through the shot dare round
@@ -2424,8 +2469,12 @@ class NeverHaveIEverApp {
     }
     if (this.shotPhase === 'revealed') {
       this.fadeTransition(
-        () => this.showShotIntro({ instantEntry: true }),
-        () => this.scheduleShot(() => this.startShotRound(), SHOT_RESTART_DELAY_MS),
+        () => this.showShotRestartBack(),
+        () => {
+          sounds.playShuffle();
+          this.shotSlot.classList.add('is-shuffling');
+          this.scheduleShot(() => this.startShotRound(), SHOT_RESTART_DELAY_MS);
+        },
         { slow: true }
       );
     } else if (this.shotPhase === 'intro') this.startShotRound();
@@ -2961,6 +3010,9 @@ class NeverHaveIEverApp {
       this.syncClassicTargetAlignment();
       // Most-likely: re-aim the pointing hands at the moved screen corners
       this.computePointArchAngles();
+      if (this.shotPhase === 'dare' || this.shotPhase === 'revealed') {
+        this.shotDareCards.forEach((card) => this.fitShotDareText(card));
+      }
     });
     // Tapping a level's name selects it, the same as dragging the slider to it
     this.customiseModal.querySelectorAll('.customise-level-option').forEach((option) => {
