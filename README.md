@@ -12,6 +12,8 @@ A swipe-based party game for choosing the next kind of “Never Have I Ever” p
 
 The three spicy intensities are **Cheeky**, **Spicy**, and **Unhinged**. Leveling up is offered at each stage until Unhinged. Undo can restore the level-up card after accepting a change; **Restart** starts a fresh round at Cheeky.
 
+Cheeky prompts and dares avoid kissing, sexual topics, and adult themes. Spicy keeps the existing mix. Unhinged always offers one sexual dare, one chaotic dare, and one non-sexual safe dare to choose from.
+
 Every visit starts on **Cheeky**. The intensity isn't saved between visits, so changes last only for the current session.
 
 In **Shots & Dares**, a level-up card appears after three completed rounds. Choose to move up or stay at the current intensity; the offer returns after three more rounds if you stay. It stops at **Unhinged**.
