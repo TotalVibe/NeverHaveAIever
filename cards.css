@@ -592,3 +592,202 @@ body.entry-instant .game-card.card-entering {
   }
 }
 
+/* Timed Shots & Dares prompts borrow the bright, framed dare-card treatment;
+   intro, deck, and pick-a-dare cards keep their existing designs. */
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-front {
+  isolation: isolate;
+  --shot-frame-inset: min(clamp(12px, 2.8vmin, 30px), calc(var(--radius-card) * 0.42));
+  --shot-frame-gap: min(clamp(5px, 1.2vmin, 14px), calc(var(--radius-card) * 0.2));
+  padding: var(--shot-frame-inset);
+  border-color: transparent;
+  background:
+    radial-gradient(circle at 50% 45%, hsla(var(--shot-card-hue), 100%, 82%, 0.12), transparent 68%),
+    hsl(var(--shot-card-hue) 100% 68%);
+  box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.75);
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-front::before,
+body.mode-shot-dare .game-card.shot-sentence-card .card-front::after {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  content: '';
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-front::before {
+  inset: var(--shot-frame-inset);
+  border: var(--corner-frame-stroke) solid rgba(255, 255, 255, 0.34);
+  border-radius: max(0px, calc(var(--radius-card) - var(--stroke-card) - var(--shot-frame-inset)));
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-front::after {
+  inset: calc(var(--shot-frame-inset) + var(--shot-frame-gap));
+  border: var(--corner-stitch-stroke) dashed rgba(255, 255, 255, 0.42);
+  border-radius: max(0px, calc(var(--radius-card) - var(--stroke-card) - var(--shot-frame-inset) - var(--shot-frame-gap)));
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-ambient-tint,
+body.mode-shot-dare .game-card.shot-sentence-card .card-header {
+  display: none;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .category-watermark {
+  inset: 0;
+  justify-content: center;
+  overflow: visible;
+  z-index: 1;
+  offset-path: ellipse(40% 32% at 50% 50%);
+  offset-anchor: center;
+  offset-rotate: 0deg;
+  animation: shot-emoji-wheel calc(
+    var(--shot-flip-ms, 700ms) + var(--shot-ms, 6000ms) + var(--shot-exit-ms, 650ms) + 200ms
+  ) linear infinite;
+  animation-delay: 0ms;
+  will-change: offset-distance, transform;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .cat-tag-emoji {
+  font-size: clamp(24rem, 160cqi, 100rem);
+  filter: blur(clamp(6px, 1vmin, 14px));
+  mix-blend-mode: overlay;
+  opacity: 0.36;
+  transform: none;
+}
+
+@keyframes shot-emoji-wheel {
+  from {
+    offset-distance: 0%;
+    transform: rotate(0deg);
+  }
+  to {
+    offset-distance: 100%;
+    transform: rotate(-540deg);
+  }
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-body {
+  position: absolute;
+  inset: 12% 9% 8%;
+  display: flex;
+  flex: initial;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: clamp(24px, 4.5cqi, 56px);
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  transform: none;
+  z-index: 3;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .prompt-text {
+  display: flex;
+  align-items: center;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .shot-prompt-copy {
+  display: block;
+  width: 100%;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .shot-prompt-word {
+  display: inline-block;
+  opacity: 0;
+  animation: shot-prompt-word-reveal 400ms cubic-bezier(0.2, 0.9, 0.35, 1.25) both;
+}
+
+@keyframes shot-prompt-word-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em) scale(0.9);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-0.07em) scale(1.035);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .prompt-prefix {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #17112b;
+  font-size: clamp(1.05rem, 4.2cqi, 2.2rem);
+  letter-spacing: 0.08em;
+  line-height: 1.12;
+  opacity: 0.92;
+  text-align: center;
+  text-shadow: 0 0 0.7em hsla(var(--shot-card-hue), 100%, 96%, 0.72);
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .prompt-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+  color: #17112b;
+  font-family: 'Baumans', var(--font-sans), cursive;
+  font-size: clamp(1.5rem, 8cqi, 5rem);
+  font-weight: 900;
+  line-height: 1.16;
+  text-align: left;
+  text-shadow: none;
+  text-wrap: pretty;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-hint {
+  display: none;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .card-inner {
+  z-index: 1;
+  transition: transform 650ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes shot-card-exit {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  to {
+    transform: translate3d(var(--shot-exit-x), var(--shot-exit-y), 0)
+      rotate(var(--shot-exit-rotation)) scale(0.78);
+  }
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card.shot-card-exiting {
+  animation: shot-card-exit var(--shot-exit-ms, 650ms) cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+body.mode-shot-dare .game-card.shot-card-back {
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+}
+
+body.mode-shot-dare .game-card.shot-card-back::after {
+  display: none;
+}
+
+body.mode-shot-dare .game-card.shot-sentence-card .shot-border-ring {
+  border-radius: var(--radius-card);
+  padding: clamp(4px, 0.6vmin, 9px);
+  mix-blend-mode: overlay;
+  background: conic-gradient(
+    from -45deg,
+    hsl(var(--shot-card-hue) 100% 55%) var(--shot-p),
+    transparent 0
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.mode-shot-dare .game-card.shot-sentence-card .shot-prompt-word {
+    animation: none;
+    opacity: 1;
+  }
+}

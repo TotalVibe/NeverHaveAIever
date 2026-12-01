@@ -22,7 +22,10 @@ const GAME_MODE_LABELS = {
   'shot-dare': 'Shots & Dares'
 };
 // Shot dare: how long each sentence stays on screen before the next one appears
+const SHOT_FLIP_MS = 700;
 const SHOT_SENTENCE_MS = 6000;
+const SHOT_EXIT_MS = 650;
+const SHOT_RESTART_DELAY_MS = 2000;
 // The Space key cue shown on the widescreen buttons
 const KEY_CUE = '<kbd class="key-cue">SPACE</kbd>';
 // Order of the deck screen, left to right
@@ -164,6 +167,7 @@ class NeverHaveIEverApp {
     this.fadeRevealFallback = null;
     this.shotPhase = 'idle';
     this.shotTimers = [];
+    this.shotPromptResizeObserver = null;
     this.dareBag = [];
     this.restartWithShuffle = false;
     this.afterCheers = null;
@@ -399,7 +403,7 @@ class NeverHaveIEverApp {
   // fallback derived from the computed duration), so JavaScript can never drift
   // out of sync with the stylesheet — including the reduced-motion speed-up.
 
-  fadeTransition(action, onComplete) {
+  fadeTransition(action, onComplete, { slow = false } = {}) {
     const curtain = document.getElementById('screen-fade-curtain');
     const run = (fn) => {
       try {
@@ -430,6 +434,8 @@ class NeverHaveIEverApp {
       return;
     }
 
+    if (slow) curtain.classList.add('is-slow');
+
     const setPhase = (p) => {
       this.fadePhase = p;
       this.isScreenFading = p !== null;
@@ -440,7 +446,7 @@ class NeverHaveIEverApp {
 
     const finish = () => {
       setPhase(null);
-      curtain.classList.remove('is-running');
+      curtain.classList.remove('is-running', 'is-slow');
       run(onComplete);
     };
 
@@ -453,7 +459,7 @@ class NeverHaveIEverApp {
       curtain.classList.remove('is-faded');
       let revealed = false;
       const onRevealed = (event) => {
-        if (event.target !== curtain || event.propertyName !== 'opacity') return;
+        if (event && (event.target !== curtain || event.propertyName !== 'opacity')) return;
         if (revealed) return;
         revealed = true;
         curtain.removeEventListener('transitionend', onRevealed);
@@ -2108,15 +2114,56 @@ class NeverHaveIEverApp {
   }
 
   scheduleShot(fn, ms) {
-    this.shotTimers.push(setTimeout(fn, ms));
+    const timer = setTimeout(() => {
+      this.shotTimers = this.shotTimers.filter((shotTimer) => shotTimer !== timer);
+      fn();
+    }, ms);
+    this.shotTimers.push(timer);
   }
 
   // intro → playing → celebrating (cheers) → dare → revealed → playing ...
   setShotPhase(phase) {
     this.shotPhase = phase;
     const showingDares = phase === 'dare' || phase === 'revealed';
-    this.shotSlot.hidden = showingDares;
-    this.shotDares.hidden = !showingDares;
+    if (showingDares) {
+      const needsIntro = this.shotDares.hidden || this.shotDares.classList.contains('is-exiting');
+      if (needsIntro) this.shotDares.onanimationend = null;
+      this.shotDares.classList.remove('is-exiting');
+      this.shotDares.hidden = false;
+      this.shotSlot.hidden = true;
+      if (needsIntro) {
+        this.shotDares.classList.remove('is-entering', 'is-entering-active');
+        void this.shotDares.offsetWidth;
+        this.shotDares.classList.add('is-entering');
+        void this.shotDares.offsetWidth;
+        requestAnimationFrame(() => {
+          if (this.shotDares.classList.contains('is-entering')) {
+            this.shotDares.classList.add('is-entering-active');
+          }
+        });
+        this.shotDares.onanimationend = (event) => {
+          if (event.target !== this.shotDares) return;
+          this.shotDares.classList.remove('is-entering', 'is-entering-active');
+          this.shotDares.onanimationend = null;
+        };
+      }
+    } else {
+      this.shotSlot.hidden = false;
+      if (!this.shotDares.hidden && !this.shotDares.classList.contains('is-exiting')) {
+        this.shotDares.onanimationend = null;
+        this.shotDares.classList.remove('is-entering', 'is-entering-active');
+        this.shotDares.classList.add('is-exiting');
+        this.shotDares.onanimationend = (event) => {
+          if (event.target !== this.shotDares) return;
+          this.shotDares.hidden = true;
+          this.shotDares.classList.remove('is-exiting');
+          this.shotDares.onanimationend = null;
+        };
+      } else if (!this.shotDares.classList.contains('is-exiting')) {
+        this.shotDares.hidden = true;
+        this.shotDares.classList.remove('is-entering', 'is-entering-active');
+      }
+    }
     // The intro uses START on the card; the action button below handles the rest.
     // The pill tells the truth: PLAY AGAIN answers to Enter, the others to Space.
     const labels = { intro: 'START', playing: 'SOMEONE LOST!', revealed: 'PLAY AGAIN' };
@@ -2133,25 +2180,100 @@ class NeverHaveIEverApp {
     if (!this.shotSlot.querySelector('.deck-layers-container')) {
       this.shotSlot.prepend(this.buildDeckLayers());
     }
+    if (withClock) this.ensureShotCardBack();
+    else this.shotSlot.querySelector('.shot-card-back')?.remove();
+    const startsFaceDown = faceDown || withClock;
     const card = this.createCardElement({
       category: 'spicy',
       text: { text, emoji },
       showCustomise: faceDown
-    }, 'current', faceDown);
+    }, 'current', startsFaceDown);
+    if (withClock) {
+      card.classList.add('shot-sentence-card');
+      const hue = String(Math.floor(Math.random() * 360));
+      card.style.setProperty('--shot-card-hue', hue);
+      card.style.setProperty('--shot-ms', `${SHOT_SENTENCE_MS}ms`);
+      card.style.setProperty('--shot-flip-ms', `${SHOT_FLIP_MS}ms`);
+    }
     if (animate) card.classList.add('card-entering');
     card.querySelector('.prompt-prefix').textContent = prefix;
     card.querySelector('.cat-tag-name').textContent = tag;
-    if (withClock) card.append(this.buildShotBorder());
-    this.shotSlot.querySelector('.game-card')?.remove();
+    if (withClock) {
+      const prompt = card.querySelector('.prompt-text');
+      const copy = document.createElement('span');
+      copy.className = 'shot-prompt-copy';
+      const words = prompt.textContent.trim().split(/\s+/);
+      const wordStep = words.length > 1 ? Math.min(90, 1200 / (words.length - 1)) : 0;
+      words.forEach((word, index) => {
+        const wordElement = document.createElement('span');
+        wordElement.className = 'shot-prompt-word';
+        wordElement.textContent = word;
+        wordElement.style.animationDelay = `${SHOT_FLIP_MS + index * wordStep}ms`;
+        copy.append(wordElement);
+        if (index < words.length - 1) copy.append(document.createTextNode(' '));
+      });
+      prompt.replaceChildren(copy);
+      card.append(this.buildShotBorder());
+    }
+    this.shotPromptResizeObserver?.disconnect();
+    this.shotSlot.querySelector('.game-card:not(.shot-card-back)')?.remove();
     this.shotSlot.insertBefore(card, this.shotSlot.querySelector('.deck-layers-container').nextSibling);
+    if (withClock) {
+      const cardBody = card.querySelector('.card-body');
+      this.shotPromptResizeObserver = new ResizeObserver(() => this.fitShotPrompt(card));
+      this.shotPromptResizeObserver.observe(cardBody);
+      this.fitShotPrompt(card);
+      document.fonts?.ready.then(() => {
+        if (card.isConnected) this.fitShotPrompt(card);
+      });
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (card.isConnected) card.classList.remove('face-down');
+        });
+      });
+    }
   }
 
-  // The countdown: the card's border fills around from the top-left corner, one lap per sentence
+  ensureShotCardBack() {
+    if (this.shotSlot.querySelector('.shot-card-back')) return;
+    const back = this.createCardElement({
+      category: 'spicy',
+      text: { text: 'Shots & Dares', emoji: '🥃' },
+      showCustomise: true
+    }, 'next', true);
+    back.classList.add('shot-card-back');
+    back.setAttribute('aria-hidden', 'true');
+    back.querySelectorAll('button').forEach((button) => button.remove());
+    this.shotSlot.insertBefore(back, this.shotSlot.querySelector('.deck-layers-container').nextSibling);
+  }
+
+  fitShotPrompt(card) {
+    const prompt = card.querySelector('.prompt-text');
+    if (!prompt?.clientWidth || !prompt.clientHeight) return;
+    const copy = prompt.querySelector('.shot-prompt-copy');
+    if (!copy) return;
+
+    let minSize = 14;
+    let maxSize = Math.min(128, prompt.clientWidth * 0.55, prompt.clientHeight * 0.75);
+    for (let i = 0; i < 10; i += 1) {
+      const size = (minSize + maxSize) / 2;
+      copy.style.fontSize = `${size}px`;
+      if (copy.scrollHeight <= prompt.clientHeight && copy.scrollWidth <= prompt.clientWidth) {
+        minSize = size;
+      } else {
+        maxSize = size;
+      }
+    }
+    copy.style.fontSize = `${minSize}px`;
+  }
+
   buildShotBorder() {
     const border = document.createElement('span');
     border.className = 'shot-border';
     border.setAttribute('aria-hidden', 'true');
     border.style.setProperty('--shot-ms', `${SHOT_SENTENCE_MS}ms`);
+    border.style.setProperty('--shot-flip-ms', `${SHOT_FLIP_MS}ms`);
+    border.appendChild(document.createElement('span')).className = 'shot-border-ring';
     return border;
   }
 
@@ -2178,15 +2300,40 @@ class NeverHaveIEverApp {
       emoji: question.emoji ?? this.getCategoryEmoji('spicy'),
       withClock: true
     });
-    sounds.playSnapBack();
-    this.scheduleShot(() => this.revealShotSentence(), SHOT_SENTENCE_MS);
+    this.scheduleShot(() => this.exitShotSentence(), SHOT_FLIP_MS + SHOT_SENTENCE_MS);
+  }
+
+  exitShotSentence() {
+    if (this.shotPhase !== 'playing') return;
+    const card = this.shotSlot.querySelector('.game-card.shot-sentence-card');
+    if (!card) return;
+
+    const angle = Math.random() * Math.PI * 2;
+    const rect = card.getBoundingClientRect();
+    const distance = Math.hypot(window.innerWidth, window.innerHeight) + Math.hypot(rect.width, rect.height);
+    const rotation = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 360);
+    const exitStyles = {
+      '--shot-exit-x': `${Math.cos(angle) * distance}px`,
+      '--shot-exit-y': `${Math.sin(angle) * distance}px`,
+      '--shot-exit-rotation': `${rotation}deg`,
+      '--shot-exit-ms': `${SHOT_EXIT_MS}ms`
+    };
+    Object.entries(exitStyles).forEach(([property, value]) => card.style.setProperty(property, value));
+    card.classList.add('shot-card-exiting');
+    const exitDirection = Math.abs(Math.cos(angle)) >= Math.abs(Math.sin(angle))
+      ? (Math.cos(angle) >= 0 ? 'right' : 'left')
+      : (Math.sin(angle) >= 0 ? 'bottom' : 'top');
+    sounds.playSwoosh(exitDirection);
+
+    this.scheduleShot(() => {
+      if (this.shotPhase === 'playing') this.revealShotSentence();
+    }, SHOT_EXIT_MS);
   }
 
   // DID IT ALL stops the game, plays the cheers, then the dare choice
   didItAll() {
     if (this.shotPhase !== 'playing' || this.isCelebrating) return;
     this.clearShotTimers();
-    this.shotSlot.querySelectorAll('.shot-border').forEach((border) => border.remove());
     this.setShotPhase('celebrating');
     this.afterCheers = () => this.showShotDares();
     this.startCheers(this.spicyLevel);
@@ -2275,7 +2422,13 @@ class NeverHaveIEverApp {
       this.beginStart();
       return;
     }
-    if (this.shotPhase === 'intro' || this.shotPhase === 'revealed') this.startShotRound();
+    if (this.shotPhase === 'revealed') {
+      this.fadeTransition(
+        () => this.showShotIntro({ instantEntry: true }),
+        () => this.scheduleShot(() => this.startShotRound(), SHOT_RESTART_DELAY_MS),
+        { slow: true }
+      );
+    } else if (this.shotPhase === 'intro') this.startShotRound();
     else if (this.shotPhase === 'playing') this.didItAll();
   }
 

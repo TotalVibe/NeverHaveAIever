@@ -556,8 +556,13 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .ambient-glow {
   opacity: 1;
 }
 
+.screen-fade-curtain.is-slow {
+  transition-duration: 1.15s;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .screen-fade-curtain {
+  .screen-fade-curtain,
+  .screen-fade-curtain.is-slow {
     transition-duration: 0.05s;
   }
 }
