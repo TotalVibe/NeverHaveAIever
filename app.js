@@ -165,6 +165,9 @@ class NeverHaveIEverApp {
     this.fadePhase = null;
     this.fadeCoverFallback = null;
     this.fadeRevealFallback = null;
+    this.isGameActive = false;
+    this.screenWakeLock = null;
+    this.screenWakeLockRequest = null;
     this.shotPhase = 'idle';
     this.shotTimers = [];
     this.shotPromptResizeObserver = null;
@@ -499,6 +502,11 @@ class NeverHaveIEverApp {
     this.preloadReactionImages();
     this.registerServiceWorker();
     this.bindInstallPrompt();
+    document.addEventListener('visibilitychange', () => {
+      if (!this.isGameActive) return;
+      if (document.visibilityState === 'visible') this.requestScreenWakeLock();
+      else this.releaseScreenWakeLock();
+    });
     this.updateSpicyLevelPresentation();
     this.updateSoundTogglePresentation(sounds.enabled);
     this.bindEvents();
@@ -1909,6 +1917,8 @@ class NeverHaveIEverApp {
 
   openModeSelect() {
     if (this.isCelebrating) return;
+    this.isGameActive = false;
+    this.releaseScreenWakeLock();
     this.clearShotTimers();
     this.pendingMode = this.gameMode;
     this.syncModeOptions();
@@ -2050,6 +2060,9 @@ class NeverHaveIEverApp {
   }
 
   startGame(mode, { instantEntry = false } = {}) {
+    this.isGameActive = true;
+    this.requestScreenWakeLock();
+
     // Deck -> game handover through the fade: reveal the cards fully placed, with no
     // entry motion fighting the lifting curtain. The in-game reshuffle keeps its own.
     clearTimeout(this.entryInstantTimer);
@@ -2103,6 +2116,38 @@ class NeverHaveIEverApp {
     if (mode === 'classic') {
       this.syncClassicTargetAlignment();
       this.hideTargetButtons();
+    }
+  }
+
+  async requestScreenWakeLock() {
+    if (!navigator.wakeLock || !this.isGameActive || document.visibilityState !== 'visible'
+      || this.screenWakeLock || this.screenWakeLockRequest) return;
+
+    try {
+      this.screenWakeLockRequest = navigator.wakeLock.request('screen');
+      const wakeLock = await this.screenWakeLockRequest;
+      if (!this.isGameActive || document.visibilityState !== 'visible') {
+        await wakeLock.release();
+        return;
+      }
+      this.screenWakeLock = wakeLock;
+      wakeLock.addEventListener('release', () => {
+        if (this.screenWakeLock === wakeLock) this.screenWakeLock = null;
+      }, { once: true });
+    } catch (error) {
+      console.warn('Unable to keep the screen awake:', error);
+    } finally {
+      this.screenWakeLockRequest = null;
+    }
+  }
+
+  releaseScreenWakeLock() {
+    const wakeLock = this.screenWakeLock;
+    this.screenWakeLock = null;
+    if (wakeLock && !wakeLock.released) {
+      wakeLock.release().catch((error) => {
+        console.warn('Unable to release the screen wake lock:', error);
+      });
     }
   }
 

@@ -42,6 +42,8 @@ Clearing the site's data, using a private window, or switching browsers asks the
 - **M** toggles sound.
 - **Restart** resets the round and intensity to Cheeky.
 
+While a game is active, supported browsers keep the screen awake. The wake lock is released when you return to the game selector and reacquired when you return to the tab.
+
 The **Customize** screen lets you choose an intensity and select audience options or describe your group. Audience selections and the group description are preview-only. The selected intensity changes the spicy question pool for the current session only.
 
 ## Run locally
