@@ -1,6 +1,6 @@
 import { CATEGORIES, DARE_CATEGORIES } from './questions.js?v=20';
-import { loadPromptBank } from './content-source.js?v=2';
-import { createCustomizationProfile, pickWeightedPromptIndex } from './prompt-matching.js?v=3';
+import { loadPromptBank } from './content-source.js?v=3';
+import { createCustomizationProfile, hasAllowedPrompt, pickDistinctPrompts, pickPromptIndex } from './prompt-matching.js?v=4';
 import { sounds } from './sound.js?v=4';
 import { ConfettiEngine } from './confetti.js';
 
@@ -187,7 +187,6 @@ class NeverHaveIEverApp {
     this.shotTimers = [];
     this.shotPromptResizeObserver = null;
     this.shotRoundsSinceLevelUp = 0;
-    this.dareBag = [];
     this.restartWithShuffle = false;
     this.afterCheers = null;
     this.dareFocus = 1;
@@ -369,12 +368,13 @@ class NeverHaveIEverApp {
     const list = category === 'most-likely' ? this.mostLikelyPool() : this.questions[category];
     const used = this.usedQuestions[category];
 
-    if (used.size >= list.length) {
+    // Once every prompt this group may see has been used, the deck starts over
+    let available = list.filter((_, idx) => !used.has(idx));
+    if (!hasAllowedPrompt(available, this.customizationProfile)) {
       used.clear();
+      available = [...list];
     }
-
-    const available = list.filter((_, idx) => !used.has(idx));
-    const randomIdx = pickWeightedPromptIndex(available, this.customizationProfile);
+    const randomIdx = pickPromptIndex(available, this.customizationProfile);
     const chosenQuestion = available[randomIdx];
 
     const originalIdx = list.indexOf(chosenQuestion);
@@ -2431,7 +2431,6 @@ class NeverHaveIEverApp {
       if (nextLevel) {
         this.spicyLevel = nextLevel;
         this.questions.spicy = [...this.promptBank.questionLevels[nextLevel]];
-        this.dareBag = [];
         this.updateSpicyLevelPresentation();
       }
     }
@@ -2495,40 +2494,26 @@ class NeverHaveIEverApp {
     this.startCheers(this.spicyLevel);
   }
 
-  drawDare() {
-    if (this.dareBag.length === 0) {
-      // Refill only when every dare at this intensity has been used once.
-      this.dareBag = [...this.promptBank.daresByLevel[this.spicyLevel]];
-    }
-    const index = pickWeightedPromptIndex(this.dareBag, this.customizationProfile);
-    return this.dareBag.splice(index, 1)[0];
-  }
-
   showShotDares() {
     const darePool = this.promptBank.daresByLevel[this.spicyLevel];
-    const dares = this.spicyLevel === 'unhinged'
+    // Unhinged offers one sexual, one chaotic and one safe dare; the other levels three different dares
+    const dares = (this.spicyLevel === 'unhinged'
       ? ['sexual', 'chaotic', 'safe'].map((tier) => {
         const pool = darePool.filter((dare) => dare.tier === tier);
-        return pool[pickWeightedPromptIndex(pool, this.customizationProfile)];
-      }).sort(() => Math.random() - 0.5)
-      : [...new Set(darePool.map((dare) => dare.category))]
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 3)
-        .map((key) => {
-          const pool = darePool.filter((dare) => dare.category === key);
-          return pool[pickWeightedPromptIndex(pool, this.customizationProfile)];
-        });
+        return pool[pickPromptIndex(pool, this.customizationProfile)];
+      })
+      : pickDistinctPrompts(darePool, this.customizationProfile, 3)
+    ).sort(() => Math.random() - 0.5);
     // Three hues spread around the colour wheel (with a little drift), one per card:
     // the faces, borders and frame lines tint subtly with the card's own hue.
     const baseHue = Math.floor(Math.random() * 360);
     this.shotDareCards.forEach((card, index) => {
       const dare = dares[index];
-      const key = dare.category;
       card.classList.remove('is-revealed', 'is-dimmed');
       card.querySelector('.shot-dare-text').textContent = dare.text;
       const back = card.querySelector('.dare-back-emoji');
       const backEmoji = dare.emoji
-        ?? (dare.tier ? UNHINGED_DARE_BACK_EMOJIS[dare.tier] : DARE_CATEGORIES[key].emoji);
+        ?? (dare.tier ? UNHINGED_DARE_BACK_EMOJIS[dare.tier] : DARE_CATEGORIES[dare.category]?.emoji ?? '🎲');
       back.dataset.dareEmoji = backEmoji;
       back.innerHTML = emojiMarkup(backEmoji);
       back.style.setProperty('--rot', `${dareBackTilt()}deg`);
@@ -2993,8 +2978,8 @@ class NeverHaveIEverApp {
       const selectedAudiences = [...this.customiseModal.querySelectorAll('.customise-audience-option')]
         .filter((option) => option.getAttribute('aria-pressed') === 'true')
         .map((option) => option.textContent.trim());
-      const groupDescription = this.customiseModal.querySelector('.customise-group-description').value.trim();
-      this.customizationProfile = createCustomizationProfile(selectedAudiences, groupDescription);
+      // The "Describe your group" box is decoration for now: only the chips shape the prompts
+      this.customizationProfile = createCustomizationProfile(selectedAudiences);
       if (levelChanged) {
         this.questions.spicy = [...this.promptBank.questionLevels[selectedLevel]];
       }
