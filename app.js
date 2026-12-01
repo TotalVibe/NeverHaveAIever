@@ -102,7 +102,7 @@ const DONE_IT_REACTION_IMAGES = {
 };
 // Fluent Emoji 3D artwork (MIT License, Microsoft Corporation; see THIRD_PARTY_LICENSES.md).
 // Emoji without a file here stay as text.
-const FLUENT_CODES = new Set(['1F319', '1F346', '1F351', '1F354', '1F355', '1F370', '1F374', '1F37A', '1F37B', '1F3A4', '1F3A5', '1F3A7', '1F3AA', '1F3AB', '1F3B2', '1F3B9', '1F3CA', '1F3D3', '1F3E0', '1F3EB', '1F446', '1F446_1F3FB', '1F446_1F3FC', '1F446_1F3FD', '1F446_1F3FE', '1F446_1F3FF', '1F44B', '1F451', '1F457', '1F45A', '1F45E', '1F465', '1F468', '1F47B', '1F480', '1F483', '1F484', '1F48A', '1F48B', '1F48E', '1F494', '1F4A5', '1F4A6', '1F4A8', '1F4A9', '1F4AC', '1F4B3', '1F4B8', '1F4BB', '1F4BC', '1F4DA', '1F4DD', '1F4DE', '1F4E2', '1F4E7', '1F4F1', '1F4F2', '1F4F9', '1F504', '1F50D', '1F511', '1F51E', '1F525', '1F57A', '1F607', '1F608', '1F60E', '1F610', '1F633', '1F634', '1F648', '1F64B', '1F695', '1F6A6', '1F6A8', '1F6AA', '1F6AB', '1F6BB', '1F6CC', '1F918', '1F925', '1F927', '1F92A', '1F92B', '1F92F', '1F938', '1F943', '1F94A', '1F964', '1F973', '1F974', '1F376', '1F3AF', '1F3AD', '1F984', '1F9A0', '1F9B6', '1F9B7', '1F9E5', '1F9E8', '1F9E9', '1F9ED', '1F9F9', '1FA9E', '1FAA2', '1FAAA', '1FAE6', '2615']);
+const FLUENT_CODES = new Set(['1F305', '1F308', '1F319', '1F31F', '1F326', '1F339', '1F346', '1F351', '1F354', '1F355', '1F357', '1F35D', '1F35F', '1F36B', '1F370', '1F372', '1F374', '1F376', '1F378', '1F37A', '1F37B', '1F37D', '1F381', '1F384', '1F399', '1F3A1', '1F3A4', '1F3A5', '1F3A7', '1F3AA', '1F3AB', '1F3AC', '1F3AD', '1F3AF', '1F3B0', '1F3B2', '1F3B6', '1F3B8', '1F3B9', '1F3C3', '1F3C6', '1F3CA', '1F3D3', '1F3D6', '1F3DD', '1F3E0', '1F3E1', '1F3EB', '1F3F3', '1F3F3_200D_1F308', '1F408', '1F41F', '1F436', '1F439', '1F440', '1F446', '1F446_1F3FB', '1F446_1F3FC', '1F446_1F3FD', '1F446_1F3FE', '1F446_1F3FF', '1F44B', '1F451', '1F454', '1F455', '1F457', '1F45A', '1F45E', '1F460', '1F465', '1F468', '1F470', '1F475', '1F476', '1F47B', '1F480', '1F481', '1F483', '1F484', '1F485', '1F48A', '1F48B', '1F48C', '1F48E', '1F490', '1F492', '1F494', '1F498', '1F49C', '1F49E', '1F4A1', '1F4A5', '1F4A6', '1F4A8', '1F4A9', '1F4AA', '1F4AC', '1F4B0', '1F4B3', '1F4B8', '1F4BB', '1F4BC', '1F4CB', '1F4CD', '1F4D6', '1F4DA', '1F4DC', '1F4DD', '1F4DE', '1F4E2', '1F4E6', '1F4E7', '1F4E8', '1F4F1', '1F4F2', '1F4F8', '1F4F9', '1F4FA', '1F504', '1F50D', '1F50E', '1F511', '1F51E', '1F525', '1F526', '1F527', '1F575', '1F578', '1F57A', '1F5C4', '1F5E3', '1F5FA', '1F602', '1F607', '1F608', '1F609', '1F60E', '1F610', '1F62C', '1F62D', '1F631', '1F633', '1F634', '1F636', '1F648', '1F64B', '1F695', '1F697', '1F69A', '1F6A6', '1F6A8', '1F6A9', '1F6AA', '1F6AB', '1F6B0', '1F6BB', '1F6BD', '1F6BF', '1F6CB', '1F6CC', '1F6CF', '1F910', '1F912', '1F918', '1F91D', '1F922', '1F925', '1F927', '1F92A', '1F92B', '1F92F', '1F933', '1F938', '1F942', '1F943', '1F94A', '1F964', '1F968', '1F973', '1F974', '1F976', '1F979', '1F981', '1F983', '1F984', '1F985', '1F9A0', '1F9A9', '1F9B6', '1F9B7', '1F9CD', '1F9D1', '1F9E5', '1F9E8', '1F9E9', '1F9ED', '1F9F3', '1F9F9', '1F9FB', '1FA9E', '1FAA2', '1FAA9', '1FAAA', '1FAE6', '23F0', '23F1', '23F3', '23F8', '260E', '2615', '26BD', '26C8', '2702', '2708', '2728', '2B50']);
 const SKIN_TONE_HEX = new Set(['1F3FB', '1F3FC', '1F3FD', '1F3FE', '1F3FF']);
 const UNHINGED_DARE_BACK_EMOJIS = { sexual: '😈', chaotic: '💀', safe: '😇' };
 
@@ -115,6 +115,12 @@ function emojiMarkup(text) {
     const ch = chars[i];
     const hex = ch.codePointAt(0).toString(16).toUpperCase();
     if (ch === '\uFE0F' || SKIN_TONE_HEX.has(hex)) continue; // variation selectors and stray tones
+    // Rainbow flag is a joined sequence (white flag + joiner + rainbow), so it needs its own file
+    if (hex === '1F3F3' && chars.slice(i + 1, i + 4).join('') === '\uFE0F\u200D\u{1F308}') {
+      html += `<img class="emoji-img" src="images/fluent/1F3F3_200D_1F308.webp" alt="\u{1F3F3}\uFE0F\u200D\u{1F308}">`;
+      i += 3;
+      continue;
+    }
     const nextHex = chars[i + 1] ? chars[i + 1].codePointAt(0).toString(16).toUpperCase() : '';
     const tonedKey = `${hex}_${nextHex}`;
     if (SKIN_TONE_HEX.has(nextHex) && FLUENT_CODES.has(tonedKey)) {
