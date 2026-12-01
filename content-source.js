@@ -5,24 +5,6 @@ export const CONTENT_CSV_URL = 'https://docs.google.com/spreadsheets/d/1dWzE_-l4
 const CSV_HEADERS = ['type', 'category', 'level', 'tier', 'text', 'emoji'];
 // One checkbox column per group; a row with none ticked is for everyone
 const GROUP_HEADERS = ['boys', 'girls', 'lesbians', 'gays', 'couples', 'families', 'coworkers'];
-// The previous sheet format: one optional `tags` column. Read until the sheet is switched over.
-const LEGACY_TAG_HEADER = 'tags';
-const LEGACY_TAG_GROUPS = {
-  'audience:men': ['boys', 'gays'],
-  'audience:women': ['girls', 'lesbians'],
-  'audience:lesbian_women': ['lesbians'],
-  'audience:queer_women': ['lesbians'],
-  'combo:lgbtq_women': ['lesbians'],
-  'audience:gay_men': ['gays'],
-  'audience:queer_men': ['gays'],
-  'combo:lgbtq_men': ['gays'],
-  'audience:couples': ['couples'],
-  'audience:family': ['families'],
-  'context:family_dynamics': ['families'],
-  'context:parenting': ['families'],
-  'audience:coworkers': ['coworkers'],
-  'context:workplace': ['coworkers']
-};
 const QUESTION_CATEGORIES = new Set(['spicy', 'cringe', 'party', 'wholesome']);
 const SPICY_LEVELS = ['cheeky', 'spicy', 'unhinged'];
 const DARE_TIERS = ['sexual', 'chaotic', 'safe'];
@@ -100,16 +82,6 @@ function parseGroupFlag(value, groupName, rowNumber) {
   throw new Error(`CSV row ${rowNumber}: "${groupName}" must be a checkbox (TRUE or FALSE).`);
 }
 
-function legacyTagGroups(rawTags) {
-  const tags = rawTags.split('|').map((tag) => tag.trim());
-  const groups = new Set(tags.flatMap((tag) => LEGACY_TAG_GROUPS[tag] ?? []));
-  if (tags.includes('audience:lgbtq') && !tags.some((tag) => tag.includes('queer_') || tag.includes('lesbian_') || tag.includes('gay_') || tag.startsWith('combo:lgbtq_'))) {
-    groups.add('lesbians');
-    groups.add('gays');
-  }
-  return [...groups];
-}
-
 export function parseContentCsv(csv) {
   const rows = parseCsvRows(csv);
   if (rows.length < 2) throw new Error('The Google Sheet has no prompt rows yet.');
@@ -117,9 +89,7 @@ export function parseContentCsv(csv) {
   const headers = rows[0].map((value) => value.trim().replace(/^\uFEFF/, ''));
   const sameHeaders = (expected) => headers.length === expected.length
     && expected.every((value, index) => headers[index] === value);
-  const groupColumns = sameHeaders([...CSV_HEADERS, ...GROUP_HEADERS]);
-  const legacyTags = sameHeaders([...CSV_HEADERS, LEGACY_TAG_HEADER]);
-  if (!groupColumns && !legacyTags && !sameHeaders(CSV_HEADERS)) {
+  if (!sameHeaders([...CSV_HEADERS, ...GROUP_HEADERS])) {
     throw new Error(`CSV headers must be exactly: ${[...CSV_HEADERS, ...GROUP_HEADERS].join(', ')}.`);
   }
   const columnCount = headers.length;
@@ -135,12 +105,7 @@ export function parseContentCsv(csv) {
     const [type, category, level, tier, text, emoji] = cells;
     if (!text) throw new Error(`CSV row ${rowNumber} has no prompt text.`);
 
-    let groups = [];
-    if (groupColumns) {
-      groups = GROUP_HEADERS.filter((group, index) => parseGroupFlag(cells[CSV_HEADERS.length + index], group, rowNumber));
-    } else if (legacyTags) {
-      groups = legacyTagGroups(cells[CSV_HEADERS.length]);
-    }
+    const groups = GROUP_HEADERS.filter((group, index) => parseGroupFlag(cells[CSV_HEADERS.length + index], group, rowNumber));
 
     if (type === 'question') {
       if (!QUESTION_CATEGORIES.has(category)) {

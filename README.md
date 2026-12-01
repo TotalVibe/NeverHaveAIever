@@ -99,10 +99,8 @@ A single mistyped cell makes the game ignore the whole sheet and use its bundled
 
 ```bash
 python3 tools/backup_content_bank.py                                        # dated copy of the live sheet in design/backups/
-python3 tools/suggest_tick_changes.py --live design/tick-suggestions.csv    # rows whose ticks look wider/narrower than the wording needs
 ```
 
-`tools/migrate_content_bank.py` converted the earlier tag-based sheet to this format; the old `tags` format is still read, so the app keeps working until the sheet is switched over.
 
 
 The app reads the sheet as a public CSV at startup. Set the sheet's general access to **Anyone with the link — Viewer**; the prompt content will then be publicly readable, as it is in the game. New edits appear the next time the game loads. If the sheet cannot be fetched or its rows are incomplete or invalid, the game logs the issue and uses its bundled prompt bank instead. `content-source.js` contains the CSV URL if the sheet ever needs to be changed.
@@ -111,10 +109,10 @@ The app reads the sheet as a public CSV at startup. Set the sheet's general acce
 
 - `index.html`, `style.css`, `app.js`: the game. It's a static app with no build step.
 - `questions.js`: question banks for each category and intensity. Each question can carry its own emoji, which becomes the card's background watermark.
-- `content-bank.csv`: the original six-column prompt bank (old format, kept for reference). The current format is `design/migrated-content-bank.csv`.
+- `design/backups/`: dated copies of the live prompt sheet, made by `tools/backup_content_bank.py`.
 - `content-source.js`: Google Sheets CSV loader, schema validation, group-checkbox parsing, and bundled-data fallback.
 - `prompt-matching.js`: turns the Customize chips into groups and decides which prompts each group may see.
-- `tools/check_content_bank.py`, `tools/migrate_content_bank.py`: sheet checker and the one-off migration from the tag format.
+- `tools/check_content_bank.py`, `tools/backup_content_bank.py`: check the live sheet, and save a dated copy of it.
 - `sound.js`, `confetti.js`: sound effects and the confetti burst.
 - `privacy.html`: the privacy page.
 - `images/`: reaction and decoration images.
