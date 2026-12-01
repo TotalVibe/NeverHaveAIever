@@ -156,6 +156,16 @@
           </button>
           <button class="btn-primary shot-action" id="shot-action" type="button"><kbd class="key-cue">SPACE</kbd><span class="btn-label">START</span></button>
         </div>
+        <div class="shot-level-up-actions" id="shot-level-up-actions" role="group" aria-label="Choose whether to increase intensity" hidden>
+          <button class="shot-level-up-choice" id="shot-level-up-stay" type="button" aria-label="No, stay at the current intensity">
+            <kbd class="key-cue">←</kbd>
+            <span>NO</span>
+          </button>
+          <button class="shot-level-up-choice shot-level-up-advance" id="shot-level-up-advance" type="button" aria-label="Yes, increase intensity">
+            <span>YES</span>
+            <kbd class="key-cue">SPACE</kbd>
+          </button>
+        </div>
     </div>
 
     <!-- Who most likely: minimal arrows at the bottom right, same as a swipe left or right.
@@ -462,6 +472,6 @@
   <!-- Fade to Black Transition Curtain -->
   <div class="screen-fade-curtain" id="screen-fade-curtain" aria-hidden="true"></div>
 
-  <script type="module" src="app.js?v=155"></script>
+  <script type="module" src="app.js?v=159"></script>
 </body>
 </html>

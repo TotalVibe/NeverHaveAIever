@@ -26,6 +26,7 @@ const SHOT_FLIP_MS = 700;
 const SHOT_SENTENCE_MS = 6000;
 const SHOT_EXIT_MS = 650;
 const SHOT_RESTART_DELAY_MS = 1000;
+const SHOT_LEVEL_UP_ROUND_THRESHOLD = 3;
 // The Space key cue shown on the widescreen buttons
 const KEY_CUE = '<kbd class="key-cue">SPACE</kbd>';
 // Order of the deck screen, left to right
@@ -44,7 +45,7 @@ const INFO_TEXT = {
     deck: '← → choose a game, Space to play.',
     classic: 'Arrow keys (↑ Spicy, ← Cringe, → Party, ↓ Wholesome), Spacebar to shuffle, Z to undo.',
     'most-likely': '→ goes on, ← undoes, Space is INDEED. ↑ and ↓ do nothing.',
-    'shot-dare': 'Enter or Space presses the button, ← → picks a dare, Enter or Space reveals it.'
+    'shot-dare': 'Enter or Space presses the button, ← → picks a dare. On a level-up card, ← is NO; → or Space is YES.'
   }
 };
 
@@ -171,6 +172,7 @@ class NeverHaveIEverApp {
     this.shotPhase = 'idle';
     this.shotTimers = [];
     this.shotPromptResizeObserver = null;
+    this.shotRoundsSinceLevelUp = 0;
     this.dareBag = [];
     this.restartWithShuffle = false;
     this.afterCheers = null;
@@ -229,6 +231,9 @@ class NeverHaveIEverApp {
     this.shotCustomise = document.getElementById('shot-customise');
     this.shotActions = document.getElementById('shot-actions');
     this.darePill = document.getElementById('dare-pill');
+    this.shotLevelUpActions = document.getElementById('shot-level-up-actions');
+    this.shotLevelUpStay = document.getElementById('shot-level-up-stay');
+    this.shotLevelUpAdvance = document.getElementById('shot-level-up-advance');
     // Every game waits at its intro card until START (button, Space, Enter or a first swipe)
     this.awaitingStart = true;
 
@@ -871,7 +876,9 @@ class NeverHaveIEverApp {
     choiceHint.classList.add('level-up-choice-hint');
     choiceHint.innerHTML = this.gameMode === 'most-likely'
       ? '<span>◄ NO (Undo)</span><span>YES (Next) ►</span>'
-      : '<span>Swipe left ◄: NO</span><span>right: YES ►</span>';
+      : this.gameMode === 'shot-dare'
+        ? '<span>Choose below</span>'
+        : '<span>Swipe left ◄: NO</span><span>right: YES ►</span>';
     card.querySelector('.done-it-btn').remove();
     card.querySelectorAll('.swipe-stamp').forEach(stamp => stamp.remove());
     card.querySelector('.customise-btn').remove();
@@ -2171,6 +2178,9 @@ class NeverHaveIEverApp {
   setShotPhase(phase) {
     this.shotPhase = phase;
     const showingDares = phase === 'dare' || phase === 'revealed';
+    const showingLevelUp = phase === 'level-up';
+    this.shotLevelUpActions.hidden = !showingLevelUp;
+    this.shotActions.hidden = showingLevelUp;
     if (showingDares) {
       const needsIntro = this.shotDares.hidden || this.shotDares.classList.contains('is-exiting');
       if (needsIntro) this.shotDares.onanimationend = null;
@@ -2334,6 +2344,7 @@ class NeverHaveIEverApp {
 
   showShotIntro({ instantEntry = false } = {}) {
     this.clearShotTimers();
+    this.shotRoundsSinceLevelUp = 0;
     this.showShotCard({ tag: 'Shots & Dares', emoji: '🥃', faceDown: true, animate: !instantEntry });
     this.setShotPhase('intro');
     this.resetIdleHint();
@@ -2350,6 +2361,60 @@ class NeverHaveIEverApp {
     this.shotSlot.querySelector('.game-card:not(.shot-card-back)')?.remove();
     this.shotSlot.querySelector('.shot-card-back')?.removeAttribute('aria-hidden');
     this.setShotPhase('restart');
+  }
+
+  showShotLevelUpCard() {
+    this.showShotRestartBack();
+    const nextLevel = SPICY_LEVELS[SPICY_LEVELS.indexOf(this.spicyLevel) + 1];
+    if (!nextLevel) {
+      this.advanceShotRound();
+      return;
+    }
+
+    const card = this.createLevelUpCardElement({ returnCategory: 'spicy' });
+    card.classList.remove('face-down');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-labelledby', 'shot-level-up-title');
+    const title = card.querySelector('.prompt-text');
+    title.id = 'shot-level-up-title';
+    title.setAttribute('tabindex', '-1');
+    this.shotSlot.insertBefore(card, this.shotSlot.querySelector('.deck-layers-container').nextSibling);
+    this.shotLevelUpStay.setAttribute('aria-label', `No, stay at ${SPICY_LEVEL_LABELS[this.spicyLevel]}`);
+    this.shotLevelUpAdvance.setAttribute('aria-label', `Yes, turn it up to ${SPICY_LEVEL_LABELS[nextLevel]}`);
+    this.shotLevelUpStay.disabled = true;
+    this.shotLevelUpAdvance.disabled = true;
+    this.setShotPhase('level-up');
+    requestAnimationFrame(() => {
+      if (card.isConnected) title.focus({ preventScroll: true });
+    });
+  }
+
+  advanceShotRound() {
+    this.fadeTransition(
+      () => this.showShotRestartBack(),
+      () => {
+        sounds.playShuffle();
+        this.shotSlot.classList.add('is-shuffling');
+        this.scheduleShot(() => this.startShotRound(), SHOT_RESTART_DELAY_MS);
+      },
+      { slow: true }
+    );
+  }
+
+  resolveShotLevelUp(shouldAdvance) {
+    if (this.shotPhase !== 'level-up' || this.shotLevelUpStay.disabled) return;
+
+    if (shouldAdvance) {
+      const nextLevel = SPICY_LEVELS[SPICY_LEVELS.indexOf(this.spicyLevel) + 1];
+      if (nextLevel) {
+        this.spicyLevel = nextLevel;
+        this.questions.spicy = [...SPICY_QUESTION_LEVELS[nextLevel]];
+        this.updateSpicyLevelPresentation();
+      }
+    }
+    this.shotRoundsSinceLevelUp = 0;
+    this.setShotPhase('transitioning');
+    this.advanceShotRound();
   }
 
   startShotRound() {
@@ -2513,15 +2578,23 @@ class NeverHaveIEverApp {
       return;
     }
     if (this.shotPhase === 'revealed') {
-      this.fadeTransition(
-        () => this.showShotRestartBack(),
-        () => {
-          sounds.playShuffle();
-          this.shotSlot.classList.add('is-shuffling');
-          this.scheduleShot(() => this.startShotRound(), SHOT_RESTART_DELAY_MS);
-        },
-        { slow: true }
-      );
+      this.shotRoundsSinceLevelUp += 1;
+      this.setShotPhase('transitioning');
+      if (
+        this.shotRoundsSinceLevelUp >= SHOT_LEVEL_UP_ROUND_THRESHOLD &&
+        this.spicyLevel !== SPICY_LEVELS[SPICY_LEVELS.length - 1]
+      ) {
+        this.fadeTransition(
+          () => this.showShotLevelUpCard(),
+          () => {
+            this.shotLevelUpStay.disabled = false;
+            this.shotLevelUpAdvance.disabled = false;
+          },
+          { slow: true }
+        );
+      } else {
+        this.advanceShotRound();
+      }
     } else if (this.shotPhase === 'intro') this.startShotRound();
     else if (this.shotPhase === 'playing') this.didItAll();
   }
@@ -3013,6 +3086,8 @@ class NeverHaveIEverApp {
       openCustomiseModal({ from: this.gameMode === 'shot-dare' ? 'shot' : 'card' });
     });
     this.shotAction.addEventListener('click', () => this.shotPrimaryAction());
+    this.shotLevelUpStay.addEventListener('click', () => this.resolveShotLevelUp(false));
+    this.shotLevelUpAdvance.addEventListener('click', () => this.resolveShotLevelUp(true));
     // The dare picker: previous, pick, next
     document.getElementById('dare-prev').addEventListener('click', () => this.setDareFocus(this.dareFocus - 1));
     document.getElementById('dare-next').addEventListener('click', () => this.setDareFocus(this.dareFocus + 1));
@@ -3439,6 +3514,28 @@ class NeverHaveIEverApp {
       }
 
       if (this.gameMode === 'shot-dare') {
+        if (this.shotPhase === 'level-up') {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            this.resolveShotLevelUp(false);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            this.resolveShotLevelUp(true);
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            const activeChoice = document.activeElement === this.shotLevelUpStay
+              ? this.shotLevelUpStay
+              : document.activeElement === this.shotLevelUpAdvance
+                ? this.shotLevelUpAdvance
+                : e.key === 'Enter'
+                  ? this.shotLevelUpStay
+                  : this.shotLevelUpAdvance;
+            activeChoice.click();
+          } else if (e.key.startsWith('Arrow')) {
+            e.preventDefault();
+          }
+          return;
+        }
         if (this.shotPhase === 'dare') {
           // Left and up go back, right and down go on
           if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {

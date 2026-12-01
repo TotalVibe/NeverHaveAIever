@@ -14,6 +14,8 @@ The three spicy intensities are **Cheeky**, **Spicy**, and **Unhinged**. Levelin
 
 Every visit starts on **Cheeky**. The intensity isn't saved between visits, so changes last only for the current session.
 
+In **Shots & Dares**, a level-up card appears after three completed rounds. Choose to move up or stay at the current intensity; the offer returns after three more rounds if you stay. It stops at **Unhinged**.
+
 ## Age confirmation
 
 The game contains sexual, drug, and violence themes written for adults. On the first visit, the first card asks **Are you 18 or older?**

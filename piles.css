@@ -557,6 +557,62 @@
   width: 100%;
 }
 
+.shot-level-up-actions {
+  display: flex;
+  gap: clamp(0.5rem, 2vw, 1rem);
+  width: 100%;
+}
+
+.shot-level-up-choice {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: clamp(3.5rem, 8vh, 4.5rem);
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.5rem, 1.5vw, 0.9rem);
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(215, 200, 255, 0.3);
+  border-radius: clamp(12px, 2vmin, 22px);
+  background: rgba(215, 200, 255, 0.1);
+  color: var(--text-main);
+  font: inherit;
+  font-size: clamp(0.72rem, min(2.4vw, 2.8vh), 0.95rem);
+  font-weight: 750;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.shot-level-up-choice:hover,
+.shot-level-up-choice:focus-visible {
+  border-color: rgba(215, 200, 255, 0.72);
+  background: rgba(215, 200, 255, 0.2);
+}
+
+.shot-level-up-choice:active {
+  transform: scale(0.98);
+}
+
+.shot-level-up-choice .key-cue {
+  position: static;
+  transform: none;
+  font-size: 0.65em;
+}
+
+.shot-level-up-advance {
+  border-color: rgba(255, 45, 117, 0.5);
+  background: rgba(255, 45, 117, 0.18);
+}
+
+.shot-level-up-advance:hover,
+.shot-level-up-advance:focus-visible {
+  border-color: rgba(255, 45, 117, 0.85);
+  background: rgba(255, 45, 117, 0.3);
+}
+
 /* Pick a dare: no panel, just three cards with the card decoration */
 
 .shot-dares {
@@ -4205,7 +4261,7 @@ body.entry-instant .point-arch svg {
   transform: translateX(34%);
 }
 
-/* Shots & Dares: gigantic and centred, the glyph filling the whole card face;
+/* Shots & Dares prompts: gigantic and centred, the glyph filling the whole card face;
    the watermark's overflow:hidden crops the spill at the rounded corners */
 
 .mode-shot-dare .game-card:not(.intro-card) .category-watermark {
@@ -4215,6 +4271,10 @@ body.entry-instant .point-arch svg {
 .mode-shot-dare .game-card:not(.intro-card) .cat-tag-emoji {
   font-size: clamp(20rem, 150cqi, 80rem);
   transform: none;
+}
+
+.mode-shot-dare .game-card.level-up-card .cat-tag-emoji {
+  font-size: clamp(14rem, 110cqi, 58rem);
 }
 
 /* ===== Revisions 77: starter cards wear their game's colour ===== */
