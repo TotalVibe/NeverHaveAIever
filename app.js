@@ -1,6 +1,6 @@
 import { CATEGORIES, DARE_CATEGORIES } from './questions.js?v=20';
 import { loadPromptBank } from './content-source.js?v=2';
-import { createCustomizationProfile, pickWeightedPromptIndex } from './prompt-matching.js?v=2';
+import { createCustomizationProfile, pickWeightedPromptIndex } from './prompt-matching.js?v=3';
 import { sounds } from './sound.js?v=4';
 import { ConfettiEngine } from './confetti.js';
 

@@ -13,8 +13,8 @@ const TOKEN_GROUPS = [
   ['child', 'children'],
   ['kid', 'kids'],
   ['friend', 'friends'],
-  ['man', 'men', 'male', 'guy', 'guys'],
-  ['woman', 'women', 'female', 'girl', 'girls'],
+  ['men', 'man', 'male', 'guy', 'guys'],
+  ['women', 'woman', 'female', 'girl', 'girls'],
   ['lesbian', 'lesbians'],
   ['gay', 'gays'],
   ['lgbtq', 'queer', 'bisexual', 'bisexuals', 'bi', 'trans', 'transgender']
@@ -63,6 +63,7 @@ export function createCustomizationProfile(audiences = [], description = '') {
   const keywords = new Set(descriptionKeywords);
   const tags = new Set();
   const exactTags = new Set();
+  const excludedTags = new Set();
   const audienceSet = new Set();
 
   audiences.forEach((audience) => {
@@ -92,17 +93,27 @@ export function createCustomizationProfile(audiences = [], description = '') {
     if (contextKeywords.some((keyword) => descriptionKeywords.includes(keyword))) tags.add(tag);
   });
 
-  if (audienceSet.has('lgbtq') && audienceSet.has('women')) {
+  const targetsQueerWomen = audienceSet.has('lgbtq') && audienceSet.has('women');
+  const targetsQueerMen = audienceSet.has('lgbtq') && audienceSet.has('men');
+
+  if (targetsQueerWomen) {
     tags.add('audience:queer_women');
     tags.add('audience:lesbian_women');
     exactTags.add('audience:queer_women');
     exactTags.add('combo:lgbtq_women');
   }
-  if (audienceSet.has('lgbtq') && audienceSet.has('men')) {
+  if (targetsQueerMen) {
     tags.add('audience:queer_men');
     tags.add('audience:gay_men');
     exactTags.add('audience:queer_men');
     exactTags.add('combo:lgbtq_men');
+  }
+  if (targetsQueerWomen && !targetsQueerMen) {
+    ['audience:queer_men', 'audience:gay_men', 'combo:lgbtq_men']
+      .forEach((tag) => excludedTags.add(tag));
+  } else if (targetsQueerMen && !targetsQueerWomen) {
+    ['audience:queer_women', 'audience:lesbian_women', 'combo:lgbtq_women']
+      .forEach((tag) => excludedTags.add(tag));
   }
   if (audienceSet.has('lgbtq') && audienceSet.has('work')) {
     exactTags.add('combo:lgbtq_coworkers');
@@ -128,6 +139,7 @@ export function createCustomizationProfile(audiences = [], description = '') {
     keywords: [...keywords],
     tags: [...tags],
     exactTags: [...exactTags],
+    excludedTags: [...excludedTags],
     allowsParenting
   };
 }
@@ -145,6 +157,8 @@ export function scorePromptRelevance(prompt, profile) {
 
 function getPromptPriority(prompt, profile) {
   const tags = Array.isArray(prompt?.tags) ? prompt.tags : [];
+  const excludedTags = new Set(profile?.excludedTags ?? []);
+  if (tags.some((tag) => excludedTags.has(tag))) return -1;
   if (!profile?.allowsParenting && tags.includes('context:parenting')) return -1;
 
   const exactTags = new Set(profile?.exactTags ?? []);
