@@ -39,7 +39,7 @@ const DECK_COLORS = { classic: '#22d3ee', 'most-likely': '#ffd43b', 'shot-dare':
 const INFO_TEXT = {
   tap: {
     deck: 'Swipe sideways across the decks, or tap one. SELECT starts the game.',
-    classic: 'Press an emoji button, or drag the card toward one.',
+    classic: 'Tap an arrow key, or drag the card in a direction.',
     'most-likely': 'Swipe the card in any direction to go on. Use the arrows and INDEED at the bottom.',
     'shot-dare': 'Tap the buttons below the card. Pick a dare by tapping or swiping the three cards.'
   },
@@ -110,6 +110,18 @@ const UNHINGED_DARE_BACK_EMOJIS = { sexual: '😈', chaotic: '💀', safe: '😇
 // A base emoji followed by a skin-tone modifier uses the matching tone file when there is one.
 function emojiMarkup(text) {
   const chars = [...text];
+  // A joined emoji (such as 👨‍🏫, a man + a school) is ONE emoji. Without its own artwork file it must
+  // not be split into its parts, which drew two pictures; it falls back to the system emoji instead.
+  // (The rainbow flag has its own handling below.)
+  if (chars.includes('\u200D') && chars[0].codePointAt(0) !== 0x1F3F3) {
+    const joinedKey = chars
+      .filter((ch) => ch !== '\uFE0F')
+      .map((ch) => ch.codePointAt(0).toString(16).toUpperCase())
+      .join('_');
+    return FLUENT_CODES.has(joinedKey)
+      ? `<img class="emoji-img" src="images/fluent/${joinedKey}.webp" alt="${escapeHtml(text)}">`
+      : escapeHtml(text);
+  }
   let html = '';
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i];
@@ -260,6 +272,25 @@ class NeverHaveIEverApp {
     this.awaitingStart = true;
 
     this.init();
+  }
+
+  // Whenever the active card changes, the key of its category stays lit, so you can see which category it came from
+  get activeCard() {
+    return this._activeCard ?? null;
+  }
+
+  set activeCard(card) {
+    this._activeCard = card;
+    this.syncCategoryMarker();
+  }
+
+  syncCategoryMarker() {
+    const keyCategories = { top: 'spicy', left: 'cringe', right: 'party', bottom: 'wholesome' };
+    const card = this._activeCard;
+    const isQuestion = !!card && card.dataset.cardType !== 'level-up' && !card.classList.contains('intro-card');
+    Object.entries(this.targetButtons || {}).forEach(([dir, btn]) => {
+      btn?.classList.toggle('marked', isQuestion && card.dataset.category === keyCategories[dir]);
+    });
   }
 
   getSwipeThreshold() {
@@ -536,6 +567,7 @@ class NeverHaveIEverApp {
 
   init() {
     this.preloadReactionImages();
+    this.watchPromptFit();
     this.registerServiceWorker();
     this.bindInstallPrompt();
     document.addEventListener('visibilitychange', () => {
@@ -598,8 +630,6 @@ class NeverHaveIEverApp {
     if (this.ageGateActive || this.awaitingStart) return;
     const arena = document.querySelector('.game-arena');
     clearTimeout(this.targetHideTimer);
-    // Classic widescreen: re-measure the target offsets before showing them
-    this.syncClassicTargetAlignment();
     arena.classList.remove('intro-hidden', 'intro-hiding');
     arena.classList.add('intro-revealed');
   }
@@ -1082,6 +1112,9 @@ class NeverHaveIEverApp {
   showAgeGate(card) {
     this.ageGateActive = true;
     document.body.classList.add('screen-age-gate');
+    this.syncCenterShift();
+    // Layout may not be settled yet on a fresh load, so measure again next frame
+    requestAnimationFrame(() => this.syncCenterShift());
     const front = card.querySelector('.card-back-frame');
     front.innerHTML = `
       <div class="age-gate-front">
@@ -1372,6 +1405,20 @@ class NeverHaveIEverApp {
 
     const cleanQuestion = escapeHtml(question.text.replace(/^Never have I ever /i, ''));
 
+    // Classic: the big faint emoji drifts between two random points, always spilling out of the
+    // left or right side (never the top or bottom); each card gets its own side, points and tempo
+    const rnd = (min, max) => min + Math.random() * (max - min);
+    const driftSeconds = rnd(40, 62);
+    card.classList.add(Math.random() < 0.5 ? 'wm-left' : 'wm-right');
+    card.style.setProperty('--wm-dur', `${driftSeconds.toFixed(1)}s`);
+    card.style.setProperty('--wm-delay', `${(-rnd(0, driftSeconds)).toFixed(1)}s`);
+    card.style.setProperty('--wm-t0', rnd(0, 1).toFixed(2));
+    card.style.setProperty('--wm-t1', rnd(0, 1).toFixed(2));
+    card.style.setProperty('--wm-o0', rnd(0.14, 0.34).toFixed(2));
+    card.style.setProperty('--wm-o1', rnd(0.14, 0.34).toFixed(2));
+    card.style.setProperty('--wm-r0', `${rnd(-22, 22).toFixed(1)}deg`);
+    card.style.setProperty('--wm-r1', `${rnd(-22, 22).toFixed(1)}deg`);
+
     card.innerHTML = `
       <div class="card-inner">
         <!-- Front Face (Question statement) -->
@@ -1379,10 +1426,10 @@ class NeverHaveIEverApp {
           <div class="card-ambient-tint"></div>
           
           <!-- Direction Stamp Indicators -->
-          <div class="swipe-stamp stamp-top">${this.getCategoryEmoji('spicy')} ${this.getCategoryName('spicy').toUpperCase()} NEXT</div>
-          <div class="swipe-stamp stamp-left">😳 CRINGE NEXT</div>
-          <div class="swipe-stamp stamp-right">🥳 PARTY NEXT</div>
-          <div class="swipe-stamp stamp-bottom">😇 WHOLESOME NEXT</div>
+          <div class="swipe-stamp stamp-top">${this.getCategoryName('spicy').toUpperCase()} NEXT</div>
+          <div class="swipe-stamp stamp-left">CRINGE NEXT</div>
+          <div class="swipe-stamp stamp-right">PARTY NEXT</div>
+          <div class="swipe-stamp stamp-bottom">WHOLESOME NEXT</div>
 
           <!-- Card category label and decorative emoji -->
           <div class="card-header">
@@ -1402,7 +1449,7 @@ class NeverHaveIEverApp {
           <div class="card-hint">
             <span class="card-hint-text">${data.category === 'most-likely'
               ? '<span class="hint-full">Swipe card or arrow keys</span><span class="hint-short">Swipe or ←→</span>'
-              : '<span class="hint-full">Drag card or tap emoji</span><span class="hint-short">Drag or tap</span>'}</span>
+              : '<span class="hint-full">Drag card or use buttons</span><span class="hint-short">Drag or tap</span>'}</span>
             <button class="done-it-btn" type="button" aria-label="Celebrate that you have done it">
               <kbd class="key-cue">ENTER</kbd>${this.gameMode === 'most-likely' ? 'INDEED' : 'DONE IT!'}
             </button>
@@ -1540,24 +1587,10 @@ class NeverHaveIEverApp {
         }
       }
 
-      // Check collision with emoji target buttons
-      const cursorX = e.clientX;
-      const cursorY = e.clientY;
-      for (const [dir, btn] of Object.entries(this.targetButtons)) {
-        if (card.dataset.cardType === 'level-up' && dir !== 'left' && dir !== 'right') continue;
-        if (btn) {
-          const rect = btn.getBoundingClientRect();
-          if (
-            cursorX >= rect.left - 20 &&
-            cursorX <= rect.right + 20 &&
-            cursorY >= rect.top - 20 &&
-            cursorY <= rect.bottom + 20
-          ) {
-            direction = dir;
-            break;
-          }
-        }
-      }
+      // The keys sit together at the bottom, so the drag angle alone picks the direction
+      // (dropping on a key would clash: UP sits right above DOWN)
+
+      this.updateDragGhost(direction, card, dx, dy, restGaps);
 
       // Next card lifts slightly as card is dragged
       const threshold = this.getSwipeThreshold();
@@ -1587,6 +1620,7 @@ class NeverHaveIEverApp {
       if (!this.isDragging) return;
       this.isDragging = false;
       this.resetIdleHint();
+      this.hideDragGhost();
       ['left', 'right', 'top', 'bottom'].forEach(side => card.style.setProperty(`--shade-${side}`, '0'));
 
       if (currentPointerId !== null && card.releasePointerCapture) {
@@ -1611,6 +1645,110 @@ class NeverHaveIEverApp {
     };
 
     card.addEventListener('pointerdown', onPointerDown);
+  }
+
+  // Classic: while a card is dragged (not the intro card), the card behind it turns into a card showing
+  // the emoji of the category being chosen. It starts gigantic and shrinks to fill the card at the arena
+  // edge, trails the finger a little, and eases (never snaps) when the direction changes.
+  updateDragGhost(direction, card, dx, dy, restGaps) {
+    const stack = this.stackContainer;
+    if (this.gameMode !== 'classic' || card.dataset.cardType === 'level-up' || card.classList.contains('intro-card') || !direction) {
+      this.hideDragGhost();
+      return;
+    }
+    if (!this.dragGhost || !this.dragGhost.isConnected) {
+      const ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      ghost.setAttribute('aria-hidden', 'true');
+      this.ghostEmojis = {};
+      ['top', 'left', 'right', 'bottom'].forEach((dir) => {
+        const el = document.createElement('span');
+        el.className = 'drag-ghost-emoji';
+        el.dataset.dir = dir;
+        ghost.appendChild(el);
+        this.ghostEmojis[dir] = { el, cur: null, target: null };
+      });
+      stack.appendChild(ghost);
+      this.dragGhost = ghost;
+    }
+    const ghost = this.dragGhost;
+    ghost.dataset.dir = direction;
+
+    // Spicy's emoji changes with the intensity level (😈 spicy, 💀 unhinged...), so read it each time
+    const category = { top: 'spicy', left: 'cringe', right: 'party', bottom: 'wholesome' }[direction];
+    const emoji = this.getCategoryEmoji(category);
+    const slot = this.ghostEmojis[direction];
+    if (slot.el.dataset.emoji !== emoji) {
+      slot.el.dataset.emoji = emoji;
+      slot.el.innerHTML = emojiMarkup(emoji);
+    }
+    // The up key's emoji depends on the intensity level, and so does its blend
+    this.ghostEmojis.top.el.dataset.level = this.spicyLevel;
+    Object.entries(this.ghostEmojis).forEach(([dir, s]) => s.el.classList.toggle('on', dir === direction));
+
+    const vertical = direction === 'top' || direction === 'bottom';
+    const unit = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[direction];
+    const moved = Math.max(0, unit[0] * dx + unit[1] * dy);
+    const axis = vertical ? card.offsetHeight : card.offsetWidth;
+    // 0 at rest, 1 once the finger is at the arena edge
+    const reach = Math.max(restGaps?.[direction] ?? 0, this.getSwipeThreshold() * 2.5);
+    const progress = Math.min(1, moved / reach);
+    // Gigantic when the drag starts, shrinking until it fills the card at the arena edge
+    const fill = Math.max(card.offsetWidth, card.offsetHeight) * 1.05;
+    // The emoji sits toward the edge the dragged card uncovers, and only drifts part of the way
+    // to the centre, so the card never swallows the face
+    const pull = (1 - 0.65 * progress) * axis / 2;
+    // It trails the finger at a small fraction of the card's own movement, and leans with it
+    const follow = 0.08;
+    const clamp = (v, lim) => Math.max(-lim, Math.min(lim, v));
+    slot.target = {
+      size: fill * (1 + 1.7 * (1 - progress)),
+      x: -unit[0] * pull + dx * follow,
+      y: -unit[1] * pull + dy * follow,
+      rot: clamp(dx * 0.05, 14),
+      skx: clamp(dx * 0.025, 5),
+      sky: clamp(dy * 0.012, 3)
+    };
+    // The first time a direction shows it starts where it should be; after that it glides
+    if (!slot.cur) slot.cur = { ...slot.target };
+
+    ghost.style.setProperty('--ghost-progress', progress.toFixed(3));
+    ghost.classList.add('active');
+    stack.classList.add('drag-peeking');
+    this.startGhostLoop();
+  }
+
+  // Each frame the emoji moves a fraction of the way to where the drag says it should be
+  startGhostLoop() {
+    if (this.ghostFrame) return;
+    let last = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const k = 1 - Math.exp(-dt / 80);
+      Object.values(this.ghostEmojis || {}).forEach((slot) => {
+        if (!slot.cur || !slot.target) return;
+        for (const key of Object.keys(slot.cur)) {
+          slot.cur[key] += (slot.target[key] - slot.cur[key]) * k;
+        }
+        const { el, cur } = slot;
+        el.style.fontSize = `${cur.size.toFixed(1)}px`;
+        el.style.setProperty('--ghost-x', `${cur.x.toFixed(1)}px`);
+        el.style.setProperty('--ghost-y', `${cur.y.toFixed(1)}px`);
+        el.style.setProperty('--ghost-rot', `${cur.rot.toFixed(2)}deg`);
+        el.style.setProperty('--ghost-skew-x', `${cur.skx.toFixed(2)}deg`);
+        el.style.setProperty('--ghost-skew-y', `${cur.sky.toFixed(2)}deg`);
+      });
+      this.ghostFrame = this.dragGhost?.classList.contains('active') ? requestAnimationFrame(tick) : 0;
+    };
+    this.ghostFrame = requestAnimationFrame(tick);
+  }
+
+  hideDragGhost() {
+    this.dragGhost?.classList.remove('active');
+    this.stackContainer?.classList.remove('drag-peeking');
+    // Next drag starts fresh, so no emoji slides in from where the last one ended
+    Object.values(this.ghostEmojis || {}).forEach((slot) => { slot.cur = null; slot.target = null; });
   }
 
   updateDirectionHighlight(direction, dist, card) {
@@ -1996,38 +2134,14 @@ class NeverHaveIEverApp {
     track.style.transform = `translateX(${-offset}px)`;
   }
 
-  // Classic on widescreen: line the spicy and wholesome buttons up with the UI
-  // that lives outside the arena — spicy with the header controls row, wholesome
-  // with the RANDOM CARD button. Their offsets are measured here because pure
-  // CSS cannot see across the three containers.
-  syncClassicTargetAlignment() {
+  // The arena sits under the header, so its middle is lower than the screen's middle. This measures
+  // the difference, so the age question card can be lifted to sit dead centre on every resolution.
+  syncCenterShift() {
     const arena = document.querySelector('.game-arena');
     if (!arena) return;
-    if (this.gameMode !== 'classic' || !window.matchMedia('(min-width: 1024px)').matches) {
-      arena.style.removeProperty('--target-top-align');
-      arena.style.removeProperty('--target-bottom-align');
-      return;
-    }
-    // Measure the resting layout: clear the vars, then read the boxes
-    arena.style.removeProperty('--target-top-align');
-    arena.style.removeProperty('--target-bottom-align');
-    const header = document.querySelector('.app-header');
-    const randomBtn = document.getElementById('classic-random');
-    const top = document.getElementById('target-top');
-    const bottom = document.getElementById('target-bottom');
-    const ar = arena.getBoundingClientRect();
-    const hr = header?.getBoundingClientRect();
-    const tr = top?.getBoundingClientRect();
-    const br = bottom?.getBoundingClientRect();
-    const rr = randomBtn?.getBoundingClientRect();
-    // The classic-keys row hides while a modal is open; keep the last good values then
-    if (!ar.height || !hr?.height || !tr?.height || !br?.height || !rr?.height) return;
-    // Spicy: vertically centred on the header row
-    const topOffset = (hr.top + hr.height / 2) - ar.top - tr.height / 2;
-    // Wholesome: vertically centred on the RANDOM CARD button
-    const bottomOffset = ar.bottom - (rr.top + rr.height / 2) - br.height / 2;
-    arena.style.setProperty('--target-top-align', `${topOffset.toFixed(1)}px`);
-    arena.style.setProperty('--target-bottom-align', `${bottomOffset.toFixed(1)}px`);
+    const rect = arena.getBoundingClientRect();
+    if (!rect.height) return;
+    arena.style.setProperty('--center-shift', `${(rect.top + rect.height / 2 - window.innerHeight / 2).toFixed(1)}px`);
   }
 
   // Deck chosen: the customise pop-up comes next as an optional step
@@ -2149,10 +2263,9 @@ class NeverHaveIEverApp {
     this.stackContainer.classList.remove('shuffling', 'reshuffle-arriving');
     this.isAnimating = false;
     this.restartGame();
-    // Classic: the swipe targets came from the previous round, so hide them again;
-    // they come back together with the START gesture. On phones they are always hidden.
+    // Classic: the arrow keys came from the previous round, so hide them again;
+    // they come back together with the START gesture.
     if (mode === 'classic') {
-      this.syncClassicTargetAlignment();
       this.hideTargetButtons();
     }
   }
@@ -2595,6 +2708,55 @@ class NeverHaveIEverApp {
     this.setShotPhase('dare');
     this.setDareFocus(1);
     this.shotDareCards.forEach((card) => this.fitShotDareText(card));
+  }
+
+  // Who's Most Likely: the sentence starts at its large CSS size and shrinks until it fits the card,
+  // the same way the dare text does, so it always fills the card whatever its length or the screen
+  fitPromptText(card) {
+    const text = card.querySelector('.prompt-text');
+    if (!text?.clientWidth || !text.clientHeight) return;
+
+    text.style.removeProperty('font-size');
+    let minSize = 14;
+    let maxSize = parseFloat(getComputedStyle(text).fontSize);
+    // The sentence is vertically centred, so overflow can spill upward where scrollHeight can't see it:
+    // measure the text itself instead
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const fits = () => range.getBoundingClientRect().height <= text.clientHeight + 1 && text.scrollWidth <= text.clientWidth + 1;
+
+    if (fits()) return;
+    for (let i = 0; i < 10; i += 1) {
+      const size = (minSize + maxSize) / 2;
+      text.style.fontSize = `${size}px`;
+      if (fits()) minSize = size;
+      else maxSize = size;
+    }
+    text.style.fontSize = `${minSize}px`;
+  }
+
+  fitMostLikelyCards() {
+    if (this.gameMode !== 'most-likely') return;
+    this.stackContainer
+      .querySelectorAll('.game-card:not(.level-up-card):not(.intro-card)')
+      .forEach((card) => this.fitPromptText(card));
+  }
+
+  // Cards come and go and their text is swapped as the deck turns, so watch the pile and refit
+  watchPromptFit() {
+    let queued = false;
+    const refit = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        this.fitMostLikelyCards();
+      });
+    };
+    new MutationObserver(refit).observe(this.stackContainer, { childList: true, subtree: true, characterData: true });
+    window.addEventListener('resize', refit);
+    // Webfonts change the text's size once they load
+    document.fonts?.ready.then(refit);
   }
 
   fitShotDareText(card) {
@@ -3226,8 +3388,7 @@ class NeverHaveIEverApp {
     window.addEventListener('resize', () => {
       const level = SPICY_LEVELS[Number(levelSlider.value)];
       if (level) this.updateSpicyLevelPreview(level);
-      // Classic widescreen keeps the swipe targets aligned with the surrounding UI
-      this.syncClassicTargetAlignment();
+      if (this.ageGateActive) this.syncCenterShift();
       // Most-likely: re-aim the pointing hands at the moved screen corners
       this.computePointArchAngles();
       if (this.shotPhase === 'dare' || this.shotPhase === 'revealed') {

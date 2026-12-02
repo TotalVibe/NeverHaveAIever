@@ -1301,6 +1301,11 @@ body.unhinged-screen-shake {
     height: 1.6em;
   }
 
+  .age-gate-no > .key-cue {
+    margin-left: 0;
+    margin-right: 6px;
+  }
+
   .age-gate-denied {
     margin-top: 4px;
     min-height: 1.2em;

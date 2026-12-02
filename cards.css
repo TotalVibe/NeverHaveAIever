@@ -394,6 +394,9 @@ body.entry-instant .game-card.card-entering {
 }
 
 .swipe-stamp.stamp-bottom {
+  /* Only this one rides high, above NEVER HAVE I EVER: a card dragged down would otherwise
+     carry it under the keys at the bottom */
+  top: 26%;
   color: var(--color-wholesome);
   background: rgba(116, 143, 252, 0.22);
   box-shadow: 0 0 35px var(--color-wholesome-glow);
@@ -798,4 +801,95 @@ body.mode-shot-dare .game-card.shot-sentence-card .shot-border-ring {
     animation: none;
     opacity: 1;
   }
+}
+
+/* Classic drag: the card behind the dragged one shows the emoji of the category being chosen */
+
+.drag-ghost {
+  --ghost-color: #fff;
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  border: var(--stroke-card) solid color-mix(in srgb, var(--ghost-color) 70%, transparent);
+  /* The colour starts on the edge the dragged card uncovers and fades toward the direction of the
+     drag: dragging to Party runs green on the left to clear on the right */
+  background-color: #0d0f1a;
+  background-image: linear-gradient(var(--ghost-angle, 180deg),
+    color-mix(in srgb, var(--ghost-color) 88%, #151829) 0%,
+    color-mix(in srgb, var(--ghost-color) 38%, transparent) 55%,
+    transparent 100%);
+  /* Glow scales with the card (em of the ghost's own font size) */
+  font-size: 4cqi;
+  box-shadow: 0 0 calc(2em + 2em * var(--ghost-progress, 0)) color-mix(in srgb, var(--ghost-color) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  /* The colour glides between categories too (needs the registered property below) */
+  transition: opacity 0.2s ease, --ghost-color 0.35s ease, --ghost-angle 0.35s ease;
+}
+
+.drag-ghost.active {
+  opacity: 1;
+}
+
+.drag-ghost[data-dir="top"] { --ghost-angle: 0deg; --ghost-color: var(--color-spicy); }
+.drag-ghost[data-dir="left"] { --ghost-angle: 270deg; --ghost-color: var(--color-cringe); }
+.drag-ghost[data-dir="right"] { --ghost-angle: 90deg; --ghost-color: var(--color-party); }
+.drag-ghost[data-dir="bottom"] { --ghost-angle: 180deg; --ghost-color: var(--color-wholesome); }
+
+@property --ghost-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 180deg;
+}
+
+@property --ghost-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffffff;
+}
+
+.drag-ghost-emoji {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  mix-blend-mode: normal;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  line-height: 1;
+  transform: translate(-50%, -50%) translate(var(--ghost-x, 0px), var(--ghost-y, 0px))
+    rotate(var(--ghost-rot, 0deg)) skew(var(--ghost-skew-x, 0deg), var(--ghost-skew-y, 0deg));
+  will-change: transform;
+  filter: drop-shadow(0 0.04em 0.06em rgba(0, 0, 0, 0.45));
+}
+
+/* Plain and slightly see-through by default (Cheeky, Cringe, Party); Spicy and Unhinged fuse with the card */
+.drag-ghost-emoji[data-dir="top"][data-level="spicy"],
+.drag-ghost-emoji[data-dir="top"][data-level="unhinged"] { mix-blend-mode: overlay; }
+
+/* Wholesome: screen blend at full opacity with a soft blue glow; a touch dimmer and a wider, deeper
+   blue halo keep it bluish rather than bright white */
+.drag-ghost-emoji[data-dir="bottom"] {
+  mix-blend-mode: screen;
+  filter: brightness(0.9)
+    drop-shadow(0 0 0.05em color-mix(in srgb, var(--color-wholesome) 85%, transparent))
+    drop-shadow(0 0 0.14em color-mix(in srgb, var(--color-wholesome) 55%, transparent));
+}
+
+.drag-ghost-emoji.on {
+  opacity: 0.82;
+}
+
+
+.drag-ghost-emoji.on[data-dir="bottom"],
+.drag-ghost-emoji.on[data-dir="top"][data-level="spicy"],
+.drag-ghost-emoji.on[data-dir="top"][data-level="unhinged"] {
+  opacity: 1;
+}
+
+/* The plain next card steps aside while the emoji card is showing */
+
+.card-stack.drag-peeking .game-card.next {
+  opacity: 0;
 }

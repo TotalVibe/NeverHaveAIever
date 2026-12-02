@@ -3199,27 +3199,6 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .shot-controls {
   letter-spacing: 0.08em;
 }
 
-/* ===== Revisions 55: classic widescreen alignment ===== */
-
-/* On wide screens the swipe targets line up with the UI around the arena.
-   The exact offsets are measured in app.js (syncClassicTargetAlignment) and
-   arrive as vars on .game-arena; the fallbacks keep today's off-anywhere values. */
-
-@media (min-width: 1024px) {
-  body.mode-classic .target-btn.target-top {
-    top: var(--target-top-align, clamp(6px, 1vh, 12px));
-  }
-
-  body.mode-classic .target-btn.target-bottom {
-    bottom: var(--target-bottom-align, 22px);
-  }
-
-  /* The deck rides a touch higher so it sits centred between the targets */
-  body.mode-classic .card-stack {
-    transform: translateY(calc(-42px - 2.2vh));
-  }
-}
-
 /* ===== Revisions 56: pick-again keyboard pill, size and corner ===== */
 
 /* The key cue sits in flow at the left, before the shot glass */
@@ -4222,20 +4201,84 @@ body.entry-instant .point-arch svg {
 
 /* Classic: same home on the left edge, but the illustration reads bigger */
 
-.mode-classic .game-card:not(.level-up-card):not(.intro-card) .cat-tag-emoji {
-  font-size: clamp(16rem, 100cqi, 56rem);
+/* The illustration drifts: a very slow float and tilt between two random points, a new pair on
+   every card (set in app.js). One side always overflows the card (left or right, chosen per card);
+   vertically it only ever moves inside the card, so its top and bottom never overflow. */
+
+.mode-classic .game-card:not(.level-up-card):not(.intro-card) .cat-tag-emoji,
+.mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .cat-tag-emoji {
+  --wm-size: clamp(16rem, 100cqi, 56rem);
+  position: absolute;
+  font-size: var(--wm-size);
+  transform: none;
+  animation: watermark-drift-left var(--wm-dur, 48s) ease-in-out var(--wm-delay, 0s) infinite alternate both;
 }
 
-/* Who's Most Likely: bigger, mirrored — anchored right so it peeks in from the
-   right edge instead of the left */
-
-.mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .category-watermark {
-  justify-content: flex-end;
+.mode-classic .game-card.wm-right:not(.level-up-card):not(.intro-card) .cat-tag-emoji {
+  left: auto;
+  animation-name: watermark-drift-right;
 }
+
+/* Who's Most Likely: the emoji rises from the bottom edge, drifting sideways inside the card, so
+   its bottom is always the part that overflows */
+.mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .cat-tag-emoji {
+  top: auto;
+  animation-name: watermark-drift-bottom;
+}
+
+/* top: 0 to 1 of the vertical room left over; left/right: how much of its own width spills out */
+
+@keyframes watermark-drift-left {
+  from {
+    top: calc(max(0px, 100% - var(--wm-size)) * var(--wm-t0, 0.3));
+    left: calc(var(--wm-size) * var(--wm-o0, 0.25) * -1);
+    rotate: var(--wm-r0, -10deg);
+  }
+  to {
+    top: calc(max(0px, 100% - var(--wm-size)) * var(--wm-t1, 0.1));
+    left: calc(var(--wm-size) * var(--wm-o1, 0.15) * -1);
+    rotate: var(--wm-r1, 10deg);
+  }
+}
+
+@keyframes watermark-drift-right {
+  from {
+    top: calc(max(0px, 100% - var(--wm-size)) * var(--wm-t0, 0.3));
+    right: calc(var(--wm-size) * var(--wm-o0, 0.25) * -1);
+    rotate: var(--wm-r0, -10deg);
+  }
+  to {
+    top: calc(max(0px, 100% - var(--wm-size)) * var(--wm-t1, 0.1));
+    right: calc(var(--wm-size) * var(--wm-o1, 0.15) * -1);
+    rotate: var(--wm-r1, 10deg);
+  }
+}
+
+@keyframes watermark-drift-bottom {
+  from {
+    left: calc((100% - var(--wm-size)) * var(--wm-t0, 0.3));
+    bottom: calc(var(--wm-size) * var(--wm-o0, 0.25) * -1);
+    rotate: var(--wm-r0, -10deg);
+  }
+  to {
+    left: calc((100% - var(--wm-size)) * var(--wm-t1, 0.7));
+    bottom: calc(var(--wm-size) * var(--wm-o1, 0.15) * -1);
+    rotate: var(--wm-r1, 10deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-classic .game-card .cat-tag-emoji,
+  .mode-most-likely .game-card .cat-tag-emoji {
+    animation: none;
+  }
+}
+
+/* Who's Most Likely: drifts like the classic one (rules above), with a bigger illustration so the
+   two games feel different */
 
 .mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .cat-tag-emoji {
-  font-size: clamp(16rem, 100cqi, 56rem);
-  transform: translateX(34%);
+  --wm-size: clamp(17rem, 112cqi, 62rem);
 }
 
 /* Shots & Dares prompts: gigantic and centred, the glyph filling the whole card face;
@@ -4593,4 +4636,305 @@ body:not(.mode-shot-dare) .shot-actions .shot-pause {
 .mode-classic .game-card:not(.level-up-card):not(.intro-card) .category-tag,
 .mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .category-tag {
   display: none;
+}
+
+/* ===== Revisions 58: classic rebuilt — card sized like the other games, arrows as a keyboard cluster ===== */
+
+/*
+ * Classic (also the body's class-free default) no longer has swipe targets around the arena.
+ * The four direction buttons sit at the bottom like the arrow keys of a physical keyboard:
+ * UP above DOWN, with LEFT and RIGHT either side of DOWN. The arena keeps that bottom strip
+ * clear, so the card is centred above it and always sits a little higher than in the
+ * other two games. Dragging still lights the matching key and the card's own stamp.
+ */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) {
+  /* Declared on the body, so the RANDOM CARD button outside the arena can line up with the keys */
+  --key-h: clamp(40px, 5.2dvh, 150px);
+  --key-gap: clamp(4px, 0.8dvh, 14px);
+  /* Wide pills, but never wider than a third of the screen, so three always fit a phone */
+  --key-w: min(calc(var(--key-h) * 2.7), calc((100vw - 2.5rem - var(--key-gap) * 2) / 3));
+  --key-bottom: clamp(8px, 2.5dvh, 60px);
+  --key-inset: clamp(16px, 3vw, 32px);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .game-arena {
+  padding-bottom: calc(var(--key-h) * 2 + var(--key-gap) + var(--key-bottom) + clamp(8px, 1.6dvh, 32px));
+}
+
+/* The deck: the same footprint as Who most likely and Shots & Dares, capped by the room left */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .card-stack {
+  width: min(clamp(300px, 46vw, 420px), calc(100vw - 24px));
+  height: clamp(360px, 60dvh, 540px);
+  max-height: 100%;
+  margin: 0 auto;
+  transform: translateY(-1.5dvh);
+}
+
+@media (min-width: 720px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) .card-stack {
+    width: min(clamp(320px, 66vmin, 1050px), calc(100vw - 24px));
+    height: min(clamp(400px, 86vmin, 1360px), 80dvh);
+  }
+}
+
+/* Short landscape phones: smaller keys, so the card keeps its room */
+
+@media (orientation: landscape) and (max-height: 520px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) {
+    --key-h: clamp(34px, 11dvh, 48px);
+    --key-bottom: 6px;
+  }
+
+  body:not(.mode-most-likely):not(.mode-shot-dare) .card-stack {
+    height: clamp(100px, 100%, 168px);
+  }
+}
+
+/* The keys: the same glass pill as the RANDOM CARD button, with the rounding on the side
+   that faces away from the cluster — Spicy round on top, Cringe round on the left, Party
+   round on the right, Wholesome only subtly rounded */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn {
+  --key-round: calc(var(--key-h) / 2);
+  --key-soft: clamp(4px, calc(var(--key-h) * 0.14), 16px);
+  top: auto;
+  right: auto;
+  bottom: var(--key-bottom);
+  width: var(--key-w);
+  height: var(--key-h);
+  padding: 0 0.6em;
+  gap: 0.5em;
+  flex-direction: row;
+  transform: none;
+  font-size: clamp(0.62rem, calc(var(--key-h) * 0.19), 1.7rem);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(18, 21, 32, 0.72);
+  background-image: none;
+  box-shadow: none;
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-top {
+  left: calc(50% - var(--key-w) / 2);
+  bottom: calc(var(--key-bottom) + var(--key-h) + var(--key-gap));
+  border-radius: var(--key-round) var(--key-round) var(--key-soft) var(--key-soft);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-bottom {
+  left: calc(50% - var(--key-w) / 2);
+  border-radius: var(--key-soft);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-left {
+  left: calc(50% - var(--key-w) * 1.5 - var(--key-gap));
+  border-radius: var(--key-round) var(--key-soft) var(--key-soft) var(--key-round);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-right {
+  left: calc(50% + var(--key-w) / 2 + var(--key-gap));
+  border-radius: var(--key-soft) var(--key-round) var(--key-round) var(--key-soft);
+}
+
+/* Hover and drag highlight: the key takes its category colour and grows a little */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn:is(.target-top, .target-bottom, .target-left, .target-right):is(:hover, .highlight) {
+  transform: scale(1.06) !important;
+  border: 1px solid var(--target-accent);
+  background-image: none;
+  background-color: color-mix(in srgb, var(--target-accent) 24%, rgba(18, 21, 32, 0.72));
+  box-shadow: 0 0 1em color-mix(in srgb, var(--target-accent) 45%, transparent);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn:is(.target-top, .target-bottom, .target-left, .target-right):active {
+  transform: scale(0.95) !important;
+}
+
+/* Text only: no emoji on the keys, and no edge glow */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn .emoji,
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn::after {
+  display: none;
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn .label {
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #fff;
+}
+
+/* The arrow leads the label, in the category colour */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn .arrow-indicator {
+  order: -1;
+  position: static;
+  font-size: 0.9em;
+  line-height: 1;
+  color: var(--target-accent);
+  opacity: 0.9;
+}
+
+/* Widescreen: RANDOM CARD stays at the left, the keys move to the right of the screen, and
+   both share one line along the bottom. (The arena is centred on the screen, so 50% + 50vw
+   is the screen's right edge.) */
+
+@media (min-width: 768px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) {
+    --key-cluster-left: calc(50% + 50vw - var(--key-inset) - var(--key-w) * 3 - var(--key-gap) * 2);
+  }
+
+  body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-left {
+    left: var(--key-cluster-left);
+  }
+
+  body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-top,
+  body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-bottom {
+    left: calc(var(--key-cluster-left) + var(--key-w) + var(--key-gap));
+  }
+
+  body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.target-right {
+    left: calc(var(--key-cluster-left) + (var(--key-w) + var(--key-gap)) * 2);
+  }
+
+  /* Centre of the button on the centre of the bottom key row */
+  body:not(.mode-most-likely):not(.mode-shot-dare) .classic-keys {
+    bottom: calc(var(--key-bottom) + var(--key-h) / 2);
+    transform: translateY(50%);
+  }
+}
+
+/* Classic: a bigger sentence on the card (the level-up card keeps its own size) */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .game-card:not(.level-up-card) .prompt-text {
+  font-size: clamp(1.5rem, 9cqi, 5.6rem);
+}
+
+@media (max-height: 680px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) .game-card:not(.level-up-card) .prompt-text {
+    font-size: clamp(1.3rem, 8cqi, 5.6rem);
+  }
+}
+
+@media (max-width: 360px), (orientation: landscape) and (max-height: 520px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) .game-card:not(.level-up-card) .prompt-text {
+    font-size: 1.2rem;
+  }
+}
+
+/* Widescreen: the arrows are keyboard keys, in the same bordered pill as SPACE on RANDOM CARD */
+
+@media (min-width: 1024px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn .arrow-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: calc(var(--key-h) * 0.58);
+    min-width: calc(var(--key-h) * 0.58);
+    padding: 0 0.45em;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    opacity: 1;
+  }
+}
+
+/* The key of the current card's category stays marked: only its text takes the category colour
+   (the button itself only lights up while it is being dragged toward or hovered) */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn.marked .label {
+  color: var(--target-accent);
+}
+
+/* Level-up (No / Yes): Spicy and Wholesome are gone, so No and Yes are a little wider and sit
+   together in the middle of the cluster */
+
+body:not(.mode-most-likely):not(.mode-shot-dare) {
+  --key-center: 50%;
+}
+
+@media (min-width: 768px) {
+  body:not(.mode-most-likely):not(.mode-shot-dare) {
+    --key-center: calc(50% + 50vw - var(--key-inset) - (var(--key-w) * 3 + var(--key-gap) * 2) / 2);
+  }
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .game-arena.level-up-active .target-btn:is(.target-left, .target-right) {
+  --key-wide: calc(var(--key-w) * 1.25);
+  width: var(--key-wide);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .game-arena.level-up-active .target-btn.target-left {
+  left: calc(var(--key-center) - var(--key-wide) - var(--key-gap) / 2);
+}
+
+body:not(.mode-most-likely):not(.mode-shot-dare) .game-arena.level-up-active .target-btn.target-right {
+  left: calc(var(--key-center) + var(--key-gap) / 2);
+}
+
+/* Widescreen key pills: ENTER on DONE IT and the squares round the direction arrows are outlines only,
+   no fill (SPACE keeps its look) */
+
+@media (min-width: 1024px) {
+  .done-it-btn .key-cue {
+    background: transparent;
+  }
+
+  body:not(.mode-most-likely):not(.mode-shot-dare) .target-btn .arrow-indicator {
+    background: transparent;
+  }
+}
+
+/* The 18+ question: no keys or start bar are showing, so nothing needs the bottom strip. The card
+   goes back to the arena's middle and is lifted by the header's share (measured in app.js), which
+   puts it exactly in the centre of the screen at any resolution. */
+
+body.screen-age-gate:not(.mode-most-likely):not(.mode-shot-dare) .game-arena {
+  padding-bottom: clamp(8px, 1.8vh, 16px);
+}
+
+body.screen-age-gate:not(.mode-most-likely):not(.mode-shot-dare) .card-stack {
+  transform: translateY(calc(var(--center-shift, 0px) * -1));
+}
+
+/* Who's Most Likely: the sentence works like the dare cards. "Who's most likely…" is centred at the top,
+   and the sentence is left-aligned, top-aligned, large, and shrinks (app.js, fitPromptText) until it fits the card */
+
+.mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .card-body {
+  position: absolute;
+  inset: 11% 9% calc(clamp(14px, 2.5vh, 22px) + 20cqi);
+  display: flex;
+  flex: initial;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: clamp(10px, 3cqi, 32px);
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  transform: none;
+  z-index: 2;
+}
+
+.mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .prompt-prefix {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: clamp(0.85rem, 4.4cqi, 2.4rem);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.mode-most-likely .game-card:not(.level-up-card):not(.intro-card) .prompt-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  /* The sentence starts at the top of its container, under the header */
+  display: flex;
+  align-items: flex-start;
+  font-size: clamp(1.5rem, 9.5cqi, 5.4rem);
+  line-height: 1.16;
+  text-align: left;
+  text-wrap: pretty;
 }

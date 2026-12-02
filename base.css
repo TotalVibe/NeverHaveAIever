@@ -1484,7 +1484,7 @@ body {
   grid-row: 1;
   align-self: end;
   margin: 0 0 clamp(14px, 3.4cqi, 30px);
-  font-size: clamp(0.62rem, min(2.6cqi, 1.7vh), 1.16rem);
+  font-size: clamp(0.75rem, min(3.4cqi, 2.1vh), 1.6rem);
   font-weight: 700;
   letter-spacing: clamp(1.5px, 0.6cqi, 4px);
   text-transform: uppercase;
@@ -1495,7 +1495,7 @@ body {
   grid-row: 2;
   margin: 0;
   font-family: 'Great Vibes', 'Alex Brush', 'Dancing Script', cursive;
-  font-size: clamp(1.8rem, 10cqi, 4.6rem);
+  font-size: clamp(2.3rem, 14cqi, 6.4rem);
   font-weight: 400;
   line-height: 1.1;
   color: #fff;
@@ -1516,14 +1516,14 @@ body {
   justify-content: center;
   gap: clamp(12px, 3cqi, 24px);
   width: 100%;
-  max-width: clamp(240px, 62cqi, 460px);
+  max-width: clamp(260px, 76cqi, 620px);
 }
 
 .age-gate-btn {
   flex: 1 1 0;
   min-width: 0;
   position: relative;
-  min-height: clamp(44px, 8.5cqi, 72px);
+  min-height: clamp(48px, 10.5cqi, 96px);
   padding: clamp(10px, 2.2cqi, 20px) clamp(10px, 2.6cqi, 24px);
   border-radius: var(--radius-pill);
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -1531,7 +1531,7 @@ body {
   color: #fff;
   font: inherit;
   /* Scales with the card so the label stays readable from 390px phones to 4K TVs */
-  font-size: clamp(1rem, 3.4cqi, 1.7rem);
+  font-size: clamp(1.1rem, 4.4cqi, 2.3rem);
   font-weight: 800;
   letter-spacing: clamp(0.5px, 0.25cqi, 2px);
   cursor: pointer;
@@ -1567,9 +1567,17 @@ body {
   margin-right: 0;
   padding: 0 clamp(5px, 0.8cqi, 10px);
   border-radius: clamp(6px, 1cqi, 12px);
-  font-size: clamp(0.6rem, 1.7cqi, 1rem);
+  font-size: clamp(0.62rem, 2.1cqi, 1.3rem);
   min-width: 2.2em;
   height: 1.9em;
+}
+
+.age-gate-no > .key-cue {
+  /* No: the Esc pill leads the label, on its left */
+  grid-column: 1;
+  justify-self: end;
+  margin-left: 0;
+  margin-right: clamp(8px, 1.5cqi, 16px);
 }
 
 .age-gate-btn:hover,
