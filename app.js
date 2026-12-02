@@ -191,6 +191,8 @@ class NeverHaveIEverApp {
     this.screenWakeLockRequest = null;
     this.shotPhase = 'idle';
     this.shotTimers = [];
+    this.shotPaused = false;
+    this.shotUserPaused = false;
     this.shotPromptResizeObserver = null;
     this.shotRoundsSinceLevelUp = 0;
     this.restartWithShuffle = false;
@@ -246,6 +248,7 @@ class NeverHaveIEverApp {
     this.shotDares = document.getElementById('shot-dares');
     this.shotDareCards = [...this.shotDares.querySelectorAll('.shot-dare')];
     this.shotAction = document.getElementById('shot-action');
+    this.shotPauseBtn = document.getElementById('shot-pause');
     this.nextPill = document.getElementById('next-pill');
     this.shotCustomise = document.getElementById('shot-customise');
     this.shotActions = document.getElementById('shot-actions');
@@ -2189,17 +2192,62 @@ class NeverHaveIEverApp {
   // ----- Shot dare time -----
 
   clearShotTimers() {
-    this.shotTimers.forEach(clearTimeout);
+    this.shotTimers.forEach((entry) => clearTimeout(entry.timer));
     this.shotTimers = [];
     this.shotSlot?.classList.remove('is-shuffling');
   }
 
+  // Timers remember when they started so a pause can freeze them and resume with what was left
   scheduleShot(fn, ms) {
-    const timer = setTimeout(() => {
-      this.shotTimers = this.shotTimers.filter((shotTimer) => shotTimer !== timer);
+    const entry = { fn, remaining: ms, startedAt: performance.now(), timer: null };
+    entry.run = () => {
+      this.shotTimers = this.shotTimers.filter((shotTimer) => shotTimer !== entry);
       fn();
-    }, ms);
-    this.shotTimers.push(timer);
+    };
+    if (!this.shotPaused) entry.timer = setTimeout(entry.run, ms);
+    this.shotTimers.push(entry);
+  }
+
+  // Pause or resume everything timed in Shots & Dares: the sentence clock, the card
+  // animations (via .is-paused in CSS) and the pending timers
+  setShotPaused(paused) {
+    if (paused === this.shotPaused) return;
+    this.shotPaused = paused;
+    const now = performance.now();
+    this.shotTimers.forEach((entry) => {
+      if (paused) {
+        clearTimeout(entry.timer);
+        entry.timer = null;
+        entry.remaining = Math.max(0, entry.remaining - (now - entry.startedAt));
+      } else {
+        entry.startedAt = now;
+        entry.timer = setTimeout(entry.run, entry.remaining);
+      }
+    });
+    document.getElementById('shot-wrap')?.classList.toggle('is-paused', paused);
+  }
+
+  // Paused by the player (pause button / P) or automatically while a pop-up is open
+  // or the page is hidden (tab switch, phone locked)
+  syncShotPause() {
+    const popupOpen = [this.infoModal, this.customiseModal, this.modeModal]
+      .some((modal) => modal?.classList.contains('active'));
+    const inShot = this.gameMode === 'shot-dare';
+    this.setShotPaused(inShot && (this.shotUserPaused || popupOpen || document.hidden));
+  }
+
+  toggleShotUserPause() {
+    if (this.shotPhase !== 'playing') return;
+    this.shotUserPaused = !this.shotUserPaused;
+    this.updateShotPauseButton();
+    this.syncShotPause();
+  }
+
+  updateShotPauseButton() {
+    if (!this.shotPauseBtn) return;
+    this.shotPauseBtn.setAttribute('aria-pressed', String(this.shotUserPaused));
+    this.shotPauseBtn.setAttribute('aria-label', this.shotUserPaused ? 'Resume' : 'Pause');
+    this.shotPauseBtn.title = this.shotUserPaused ? 'Resume (P)' : 'Pause (P)';
   }
 
   // intro → playing → celebrating (cheers) → dare → revealed → restart → playing ...
@@ -2255,6 +2303,15 @@ class NeverHaveIEverApp {
     this.shotAction.hidden = !labels[phase];
     this.shotAction.innerHTML = labels[phase] ? `<kbd class="key-cue">${cues[phase]}</kbd><span class="btn-label">${labels[phase]}</span>` : '';
     this.shotCustomise.hidden = phase !== 'intro';
+    if (this.shotPauseBtn) {
+      this.shotPauseBtn.hidden = phase !== 'playing';
+      if (phase !== 'playing' && this.shotUserPaused) {
+        this.shotUserPaused = false;
+        this.updateShotPauseButton();
+        this.syncShotPause();
+      }
+    }
+    this.shotActions.classList.toggle('has-pause', phase === 'playing');
     this.shotActions.classList.toggle('is-split', phase === 'intro');
     this.darePill.hidden = phase !== 'dare';
   }
@@ -2412,9 +2469,6 @@ class NeverHaveIEverApp {
     this.shotLevelUpStay.disabled = true;
     this.shotLevelUpAdvance.disabled = true;
     this.setShotPhase('level-up');
-    requestAnimationFrame(() => {
-      if (card.isConnected) title.focus({ preventScroll: true });
-    });
   }
 
   advanceShotRound() {
@@ -2441,7 +2495,7 @@ class NeverHaveIEverApp {
       }
     }
     this.shotRoundsSinceLevelUp = 0;
-    this.setShotPhase('transitioning');
+    this.shotPhase = 'transitioning';
     this.advanceShotRound();
   }
 
@@ -2602,7 +2656,9 @@ class NeverHaveIEverApp {
     }
     if (this.shotPhase === 'revealed') {
       this.shotRoundsSinceLevelUp += 1;
-      this.setShotPhase('transitioning');
+      // Only block further input: setShotPhase would swap the dares for the card slot
+      // (and start their exit animation) while the curtain is still fading to black
+      this.shotPhase = 'transitioning';
       if (
         this.shotRoundsSinceLevelUp >= SHOT_LEVEL_UP_ROUND_THRESHOLD &&
         this.spicyLevel !== SPICY_LEVELS[SPICY_LEVELS.length - 1]
@@ -2612,6 +2668,8 @@ class NeverHaveIEverApp {
           () => {
             this.shotLevelUpStay.disabled = false;
             this.shotLevelUpAdvance.disabled = false;
+            // Keyboard play: YES takes the focus ring, not the card's title
+            this.shotLevelUpAdvance.focus({ preventScroll: true });
           },
           { slow: true }
         );
@@ -2625,6 +2683,13 @@ class NeverHaveIEverApp {
   // The waiting start bar: CUSTOMIZE + START sharing the row equally, whatever the last game left behind
   setStartBar(label) {
     this.shotActions.classList.add('is-split');
+    this.shotActions.classList.remove('has-pause');
+    if (this.shotPauseBtn) this.shotPauseBtn.hidden = true;
+    if (this.shotUserPaused) {
+      this.shotUserPaused = false;
+      this.updateShotPauseButton();
+      this.syncShotPause();
+    }
     this.shotCustomise.hidden = false;
     this.shotAction.hidden = false;
     this.shotAction.innerHTML = `${KEY_CUE}<span class="btn-label">${label}</span>`;
@@ -3114,6 +3179,13 @@ class NeverHaveIEverApp {
       openCustomiseModal({ from: this.gameMode === 'shot-dare' ? 'shot' : 'card' });
     });
     this.shotAction.addEventListener('click', () => this.shotPrimaryAction());
+    this.shotPauseBtn?.addEventListener('click', () => this.toggleShotUserPause());
+    // Pop-ups and a hidden page pause the cards too
+    const pauseObserver = new MutationObserver(() => this.syncShotPause());
+    [this.infoModal, this.customiseModal, this.modeModal].forEach((modal) => {
+      if (modal) pauseObserver.observe(modal, { attributes: true, attributeFilter: ['class'] });
+    });
+    document.addEventListener('visibilitychange', () => this.syncShotPause());
     this.shotLevelUpStay.addEventListener('click', () => this.resolveShotLevelUp(false));
     this.shotLevelUpAdvance.addEventListener('click', () => this.resolveShotLevelUp(true));
     // The dare picker: previous, pick, next
@@ -3542,6 +3614,11 @@ class NeverHaveIEverApp {
       }
 
       if (this.gameMode === 'shot-dare') {
+        if ((e.key === 'p' || e.key === 'P') && this.shotPhase === 'playing') {
+          e.preventDefault();
+          this.toggleShotUserPause();
+          return;
+        }
         if (this.shotPhase === 'level-up') {
           if (e.key === 'ArrowLeft') {
             e.preventDefault();

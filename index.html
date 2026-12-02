@@ -154,16 +154,21 @@
             <span>CUSTOMIZE</span>
             <kbd class="key-cue">ENTER</kbd>
           </button>
+          <button class="icon-btn shot-pause" id="shot-pause" type="button" aria-label="Pause" aria-pressed="false" title="Pause (P)" hidden>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
+          </button>
           <button class="btn-primary shot-action" id="shot-action" type="button"><kbd class="key-cue">SPACE</kbd><span class="btn-label">START</span></button>
         </div>
         <div class="shot-level-up-actions" id="shot-level-up-actions" role="group" aria-label="Choose whether to increase intensity" hidden>
-          <button class="shot-level-up-choice" id="shot-level-up-stay" type="button" aria-label="No, stay at the current intensity">
-            <kbd class="key-cue">←</kbd>
-            <span>NO</span>
+          <button class="next-arrow shot-level-up-choice" id="shot-level-up-stay" type="button" aria-label="No, stay at the current intensity">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+            <span>No</span>
           </button>
-          <button class="shot-level-up-choice shot-level-up-advance" id="shot-level-up-advance" type="button" aria-label="Yes, increase intensity">
-            <span>YES</span>
+          <button class="next-arrow shot-level-up-choice shot-level-up-advance" id="shot-level-up-advance" type="button" aria-label="Yes, increase intensity">
             <kbd class="key-cue">SPACE</kbd>
+            <span>Yes</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
           </button>
         </div>
     </div>
