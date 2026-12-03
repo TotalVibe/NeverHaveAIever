@@ -1010,6 +1010,9 @@ class NeverHaveIEverApp {
       this.resetCardPosition(this.activeCard);
       return;
     }
+    // The Yes / No labels swap back to Cringe / Party on the next card, so the
+    // drag's highlight must not survive onto the restored button
+    Object.values(this.targetButtons).forEach(btn => btn.classList.remove('highlight'));
 
     const previousLevel = this.spicyLevel;
     if (direction === 'right') {
@@ -1638,6 +1641,9 @@ class NeverHaveIEverApp {
       const threshold = this.getSwipeThreshold();
 
       if (dist >= threshold && this.currentDominantDirection) {
+        // The pointer ends the drag wherever it was released, often on top of
+        // the target it just answered with: park the hover state like a tap does
+        this.suppressHoverUntilPointerMoves();
         this.executeSwipe(this.currentDominantDirection);
       } else {
         this.resetCardPosition(card);
@@ -2974,7 +2980,7 @@ class NeverHaveIEverApp {
     }, 640);
   }
 
-  handleTargetTap(direction) {
+  handleTargetTap(direction, event = null) {
     this.resetIdleHint();
     if (this.ageGateActive || this.isAnimating || this.isCelebrating || !this.activeCard) return;
     if (this.activeCard.dataset.cardType === 'level-up' && direction !== 'left' && direction !== 'right') return;
@@ -2985,8 +2991,36 @@ class NeverHaveIEverApp {
       targetBtn.classList.add('highlight');
       setTimeout(() => targetBtn.classList.remove('highlight'), 300);
     }
+    // A pointer tap leaves the pointer resting on the button it just answered
+    // with, so the next card's target (Yes -> Party on the level-up card) would
+    // look pre-highlighted. Keyboard presses (event.detail 0) keep their focus.
+    if (event?.detail > 0) {
+      targetBtn?.blur();
+      this.suppressHoverUntilPointerMoves();
+    }
 
     this.executeSwipe(direction);
+  }
+
+  // Park the target buttons' hover styling until the pointer moves or presses
+  // again: the pointer still sits on the button that was just tapped, and the
+  // browser keeps :hover applied after the card it answered has flown away.
+  suppressHoverUntilPointerMoves() {
+    const arena = document.querySelector('.game-arena');
+    if (!arena) return;
+    arena.classList.add('hover-suppressed');
+    if (this.releaseHoverSuppression) {
+      window.removeEventListener('pointermove', this.releaseHoverSuppression);
+      window.removeEventListener('pointerdown', this.releaseHoverSuppression);
+    }
+    this.releaseHoverSuppression = () => {
+      arena.classList.remove('hover-suppressed');
+      window.removeEventListener('pointermove', this.releaseHoverSuppression);
+      window.removeEventListener('pointerdown', this.releaseHoverSuppression);
+      this.releaseHoverSuppression = null;
+    };
+    window.addEventListener('pointermove', this.releaseHoverSuppression);
+    window.addEventListener('pointerdown', this.releaseHoverSuppression);
   }
 
   popKeyboardTargetArrow(direction) {
@@ -3423,7 +3457,7 @@ class NeverHaveIEverApp {
       if (btn) {
         btn.addEventListener('click', (e) => {
           e.preventDefault();
-          this.handleTargetTap(direction);
+          this.handleTargetTap(direction, e);
         });
       }
     });

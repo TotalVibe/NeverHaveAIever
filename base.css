@@ -441,8 +441,13 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .ambient-glow {
 }
 
 /* Target Hover / Proximity Highlight States */
+/* Hover styling is gated on .game-arena:not(.hover-suppressed): after a pointer
+   tap or drag answers a card, the pointer still rests on that button, and the
+   browser keeps :hover applied — the next card's target (Yes -> Party on the
+   level-up card) would look pre-highlighted. app.js clears the class on the
+   next pointer move or press. */
 
-.target-btn:hover,
+.game-arena:not(.hover-suppressed) .target-btn:hover,
 .target-btn.highlight {
   border-width: var(--stroke-target);
   border-color: transparent;
@@ -451,12 +456,12 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .ambient-glow {
   background-clip: padding-box, border-box;
 }
 
-.target-btn:hover {
+.game-arena:not(.hover-suppressed) .target-btn:hover {
   transform: scale(1.08);
   border-color: transparent;
 }
 
-.target-btn:hover::after {
+.game-arena:not(.hover-suppressed) .target-btn:hover::after {
   opacity: 0.55;
 }
 
@@ -464,49 +469,49 @@ body:not(.mode-most-likely):not(.mode-shot-dare).game-waiting .ambient-glow {
   opacity: 0.75;
 }
 
-.target-btn.target-top:hover,
+.game-arena:not(.hover-suppressed) .target-btn.target-top:hover,
 .target-btn.target-top.highlight {
   transform: translateX(-50%) scale(1.15) !important;
 }
 
 .target-btn.target-top.highlight .label,
-.target-btn.target-top:hover .label { color: var(--color-spicy); }
+.game-arena:not(.hover-suppressed) .target-btn.target-top:hover .label { color: var(--color-spicy); }
 
 .target-btn.target-top.highlight .arrow-indicator,
-.target-btn.target-top:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
+.game-arena:not(.hover-suppressed) .target-btn.target-top:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
 
-.target-btn.target-left:hover,
+.game-arena:not(.hover-suppressed) .target-btn.target-left:hover,
 .target-btn.target-left.highlight {
   transform: translateY(-50%) scale(1.15) !important;
 }
 
 .target-btn.target-left.highlight .label,
-.target-btn.target-left:hover .label { color: var(--color-cringe); }
+.game-arena:not(.hover-suppressed) .target-btn.target-left:hover .label { color: var(--color-cringe); }
 
 .target-btn.target-left.highlight .arrow-indicator,
-.target-btn.target-left:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
+.game-arena:not(.hover-suppressed) .target-btn.target-left:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
 
-.target-btn.target-right:hover,
+.game-arena:not(.hover-suppressed) .target-btn.target-right:hover,
 .target-btn.target-right.highlight {
   transform: translateY(-50%) scale(1.15) !important;
 }
 
 .target-btn.target-right.highlight .label,
-.target-btn.target-right:hover .label { color: var(--color-party); }
+.game-arena:not(.hover-suppressed) .target-btn.target-right:hover .label { color: var(--color-party); }
 
 .target-btn.target-right.highlight .arrow-indicator,
-.target-btn.target-right:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
+.game-arena:not(.hover-suppressed) .target-btn.target-right:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
 
-.target-btn.target-bottom:hover,
+.game-arena:not(.hover-suppressed) .target-btn.target-bottom:hover,
 .target-btn.target-bottom.highlight {
   transform: translateX(-50%) scale(1.15) !important;
 }
 
 .target-btn.target-bottom.highlight .label,
-.target-btn.target-bottom:hover .label { color: var(--color-wholesome); }
+.game-arena:not(.hover-suppressed) .target-btn.target-bottom:hover .label { color: var(--color-wholesome); }
 
 .target-btn.target-bottom.highlight .arrow-indicator,
-.target-btn.target-bottom:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
+.game-arena:not(.hover-suppressed) .target-btn.target-bottom:hover .arrow-indicator { color: var(--target-accent); opacity: 1; }
 
 .target-btn:active {
   transform: scale(0.95) !important;
