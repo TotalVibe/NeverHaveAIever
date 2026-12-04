@@ -73,15 +73,8 @@
 
 /* ===== Game modes ===== */
 
-/* Who most likely: no categories, so the direction stamps are hidden */
+/* Shots & Dares: the card is only a sentence, so hints and Done It are hidden */
 
-.mode-most-likely .swipe-stamp {
-  display: none;
-}
-
-/* Shots & Dares: the card is only a sentence, so swipe stamps, hints and Done It are hidden */
-
-.mode-shot-dare .swipe-stamp,
 .mode-shot-dare .done-it-btn,
 .mode-shot-dare .card-hint {
   display: none;
@@ -1494,6 +1487,12 @@
 
 .mode-most-likely .card-hint-text {
   font-size: clamp(0.7rem, 4.4cqi, 1rem);
+}
+
+/* ...but its level-up NO/YES choice runs smaller, it reads as a caption, not a title */
+
+.mode-most-likely .level-up-choice-hint {
+  font-size: clamp(0.6rem, 3.2cqi, 0.8rem);
 }
 
 /* Shots & Dares: no pointer cursor on the cards, which are not clickable */

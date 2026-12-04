@@ -235,6 +235,9 @@ class NeverHaveIEverApp {
     this.targetIntroTimer = null;
     this.targetHideTimer = null;
     this.screenShakeTimer = null;
+    this.keyDragFrame = 0;      // rAF handle of a key-press replaying a drag
+    this.keyDragActive = false;
+    this.pendingSwipeDirection = null; // a key press kept from during the previous card's reveal
 
     // DOM Elements
     this.stackContainer = document.getElementById('card-stack');
@@ -941,8 +944,20 @@ class NeverHaveIEverApp {
         ? '<span>Choose below</span>'
         : '<span>Swipe left ◄: NO</span><span>right: YES ►</span>';
     card.querySelector('.done-it-btn').remove();
-    card.querySelectorAll('.swipe-stamp').forEach(stamp => stamp.remove());
     card.querySelector('.customise-btn').remove();
+    // Glitch ghosts: two dim copies of the finished face that the CSS slices, tints and
+    // knocks out of register — the RGB-split noise look lives entirely in cards.css
+    const front = card.querySelector('.card-front');
+    ['glitch-ghost-top', 'glitch-ghost-bottom'].forEach((cls) => {
+      const ghost = front.cloneNode(true);
+      ghost.classList.add('glitch-ghost', cls);
+      ghost.setAttribute('aria-hidden', 'true');
+      // The level tag and the NO/YES hint must stay readable: only the emoji, the
+      // "Turn it up?" and the frame take part in the glitch
+      ghost.querySelector('.card-header')?.remove();
+      ghost.querySelector('.card-hint')?.remove();
+      front.appendChild(ghost);
+    });
     return card;
   }
 
@@ -1384,6 +1399,12 @@ class NeverHaveIEverApp {
     });
   }
 
+  // The watermark side class must survive the className resets that promote or
+  // recycle cards, otherwise every recycled card falls back to the left drift
+  wmSideOf(card) {
+    return card.classList.contains('wm-right') ? 'wm-right' : 'wm-left';
+  }
+
   createCardElement(data, stackClass = 'next', isFaceDown = true) {
     const cat = this.getCategoryData(data.category) || this.categories.top;
 
@@ -1427,12 +1448,6 @@ class NeverHaveIEverApp {
         <!-- Front Face (Question statement) -->
         <div class="card-face card-front">
           <div class="card-ambient-tint"></div>
-          
-          <!-- Direction Stamp Indicators -->
-          <div class="swipe-stamp stamp-top">${this.getCategoryName('spicy').toUpperCase()} NEXT</div>
-          <div class="swipe-stamp stamp-left">CRINGE NEXT</div>
-          <div class="swipe-stamp stamp-right">PARTY NEXT</div>
-          <div class="swipe-stamp stamp-bottom">WHOLESOME NEXT</div>
 
           <!-- Card category label and decorative emoji -->
           <div class="card-header">
@@ -1678,19 +1693,19 @@ class NeverHaveIEverApp {
       this.dragGhost = ghost;
     }
     const ghost = this.dragGhost;
+    const fresh = !ghost.classList.contains('active');
     ghost.dataset.dir = direction;
 
     // Spicy's emoji changes with the intensity level (😈 spicy, 💀 unhinged...), so read it each time
     const category = { top: 'spicy', left: 'cringe', right: 'party', bottom: 'wholesome' }[direction];
     const emoji = this.getCategoryEmoji(category);
     const slot = this.ghostEmojis[direction];
+    let emojiChanged = false;
     if (slot.el.dataset.emoji !== emoji) {
       slot.el.dataset.emoji = emoji;
       slot.el.innerHTML = emojiMarkup(emoji);
+      emojiChanged = true;
     }
-    // The up key's emoji depends on the intensity level, and so does its blend
-    this.ghostEmojis.top.el.dataset.level = this.spicyLevel;
-    Object.entries(this.ghostEmojis).forEach(([dir, s]) => s.el.classList.toggle('on', dir === direction));
 
     const vertical = direction === 'top' || direction === 'bottom';
     const unit = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[direction];
@@ -1699,7 +1714,26 @@ class NeverHaveIEverApp {
     // 0 at rest, 1 once the finger is at the arena edge
     const reach = Math.max(restGaps?.[direction] ?? 0, this.getSwipeThreshold() * 2.5);
     const progress = Math.min(1, moved / reach);
-    // Gigantic when the drag starts, shrinking until it fills the card at the arena edge
+    // Finger drags hold the peek back until the card is well into the drag, so the emoji
+    // doesn't pop on the first pixels; key replays show it from the first frame
+    const showPeek = this.keyDragActive || !fresh || progress >= 0.3;
+    if (!showPeek) return;
+
+    // A freshly built ghost would snap in at full strength (a first paint has no previous
+    // style to transition from): compute its transparent base once, then fade it in
+    if (fresh) void ghost.offsetWidth;
+    // The up key's emoji depends on the intensity level, and so does its blend
+    this.ghostEmojis.top.el.dataset.level = this.spicyLevel;
+    Object.entries(this.ghostEmojis).forEach(([dir, s]) => {
+      const on = dir === direction;
+      const wasOn = s.el.classList.contains('on');
+      if (on && (!wasOn || emojiChanged)) this.playGhostEmojiEnter(s.el);
+      s.el.classList.toggle('on', on);
+    });
+    // Gigantic when the drag starts, shrinking until it fills the card at the arena edge.
+    // Key replays start smaller than a finger drag: a full gigantic emoji popping in on a
+    // key press reads jarring, since the peek begins without the finger's slow build-up.
+    const giant = this.keyDragActive ? 0.9 : 1.7;
     const fill = Math.max(card.offsetWidth, card.offsetHeight) * 1.05;
     // The emoji sits toward the edge the dragged card uncovers, and only drifts part of the way
     // to the centre, so the card never swallows the face
@@ -1708,13 +1742,16 @@ class NeverHaveIEverApp {
     const follow = 0.08;
     const clamp = (v, lim) => Math.max(-lim, Math.min(lim, v));
     slot.target = {
-      size: fill * (1 + 1.7 * (1 - progress)),
+      size: fill * (1 + giant * (1 - progress)),
       x: -unit[0] * pull + dx * follow,
       y: -unit[1] * pull + dy * follow,
       rot: clamp(dx * 0.05, 14),
       skx: clamp(dx * 0.025, 5),
       sky: clamp(dy * 0.012, 3)
     };
+    // Wholesome (bottom) is pulled toward the top edge, which shears off its halo: let the
+    // head sink part of the way, so more of the halo reads without burying the smile
+    if (direction === 'bottom') slot.target.y += slot.target.size * 0.12;
     // The first time a direction shows it starts where it should be; after that it glides
     if (!slot.cur) slot.cur = { ...slot.target };
 
@@ -1722,6 +1759,19 @@ class NeverHaveIEverApp {
     ghost.classList.add('active');
     stack.classList.add('drag-peeking');
     this.startGhostLoop();
+  }
+
+  // The peek emoji fades in fast but not instantly, so the gigantic artwork doesn't snap
+  // its colour over the card behind it
+  playGhostEmojiEnter(el) {
+    el.classList.remove('ghost-emoji-enter');
+    void el.offsetWidth;
+    el.classList.add('ghost-emoji-enter');
+    el.addEventListener('animationend', function handler(event) {
+      if (event.target !== el || event.animationName !== 'ghost-emoji-enter') return;
+      el.classList.remove('ghost-emoji-enter');
+      el.removeEventListener('animationend', handler);
+    });
   }
 
   // Each frame the emoji moves a fraction of the way to where the drag says it should be
@@ -1765,22 +1815,10 @@ class NeverHaveIEverApp {
 
     Object.values(this.targetButtons).forEach(btn => btn.classList.remove('highlight'));
 
-    const stamps = card.querySelectorAll('.swipe-stamp');
-    stamps.forEach(s => s.style.opacity = '0');
-
     if (!direction) return;
-
-    const threshold = this.getSwipeThreshold();
-    const progress = Math.min(1, Math.max(0, (dist - 15) / (threshold - 15)));
 
     if (this.targetButtons[direction]) {
       this.targetButtons[direction].classList.add('highlight');
-    }
-
-    const targetStamp = card.querySelector(`.stamp-${direction}`);
-    if (targetStamp) {
-      targetStamp.style.opacity = Math.max(0.2, progress).toString();
-      targetStamp.style.transform = `translate(-50%, -50%) scale(${0.85 + progress * 0.25})`;
     }
   }
 
@@ -1804,9 +1842,6 @@ class NeverHaveIEverApp {
       nextCard.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
       nextCard.style.transform = 'scale(0.985) translateY(-5px)';
     }
-
-    const stamps = card.querySelectorAll('.swipe-stamp');
-    stamps.forEach(s => s.style.opacity = '0');
 
     Object.values(this.targetButtons).forEach(btn => btn.classList.remove('highlight'));
     sounds.playSnapBack();
@@ -1849,12 +1884,6 @@ class NeverHaveIEverApp {
     // Who most likely has no categories: any swipe or tap moves to the next card
     const nextCategory = this.gameMode === 'most-likely' ? 'most-likely' : categoryMapping[direction];
 
-    const activeStamp = this.activeCard.querySelector(`.stamp-${direction}`);
-    if (activeStamp) {
-      activeStamp.style.opacity = '1';
-      activeStamp.style.transform = 'translate(-50%, -50%) scale(1.1)';
-    }
-
     this.cardHistory.push({
       category: this.activeCard.dataset.category,
       text: this.activeCard.dataset.fullText,
@@ -1896,10 +1925,10 @@ class NeverHaveIEverApp {
         break;
     }
 
-    // Active Card flies away
-    this.activeCard.style.transition = `transform ${GAME_PACE.exitMs}ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity ${Math.round(GAME_PACE.exitMs * 0.85)}ms ease-out`;
+    // Active Card flies away — fully opaque, so it visibly crosses the whole screen
+    // instead of evaporating halfway
+    this.activeCard.style.transition = `transform ${GAME_PACE.exitMs}ms cubic-bezier(0.2, 0.9, 0.3, 1)`;
     this.activeCard.style.transform = `translate3d(${exitX}px, ${exitY}px, 0) rotate(${exitRotation}deg)`;
-    this.activeCard.style.opacity = '0';
 
     Object.values(this.targetButtons).forEach(btn => btn.classList.remove('highlight'));
 
@@ -1909,7 +1938,7 @@ class NeverHaveIEverApp {
     if (nextCard) {
       // 1. Slide next card into center showing its vector texture reverse side
       nextCard.style.transition = `transform ${GAME_PACE.slideMs}ms cubic-bezier(0.175, 0.885, 0.32, 1.275)`;
-      nextCard.className = 'game-card current face-down';
+      nextCard.className = `game-card current face-down ${this.wmSideOf(nextCard)}`;
       nextCard.classList.add('card-entering');
       nextCard.addEventListener('animationend', (event) => {
         if (event.target === nextCard && event.animationName === 'card-enter') {
@@ -1977,7 +2006,7 @@ class NeverHaveIEverApp {
     }
 
     // The next swipe waits until the new card has landed and had a moment to be read
-    const landedMs = Math.max(GAME_PACE.slideMs, GAME_PACE.flipDelayMs + 550);
+    const landedMs = Math.max(GAME_PACE.slideMs, GAME_PACE.flipDelayMs + 480);
     setTimeout(() => {
       if (oldCard && oldCard.parentNode) {
         oldCard.remove();
@@ -1987,11 +2016,20 @@ class NeverHaveIEverApp {
         this.bindCardGesture(this.activeCard);
       }
       this.isAnimating = false;
+      // A key press kept from during the reveal fires the next drag replay right away
+      const queued = this.pendingSwipeDirection;
+      this.pendingSwipeDirection = null;
       if (this.restartRequested) {
         this.runPendingRestart();
       } else if (this.levelUpPromptPending) {
         this.levelUpPromptPending = false;
         this.showLevelUpCard();
+      } else if (
+        queued && !this.isCelebrating && !this.awaitingStart &&
+        this.activeCard && this.activeCard.dataset.cardType !== 'level-up'
+      ) {
+        this.popKeyboardTargetArrow(queued);
+        this.swipeLikeKeyDrag(queued);
       }
     }, landedMs + GAME_PACE.cooldownMs);
   }
@@ -2007,6 +2045,7 @@ class NeverHaveIEverApp {
 
   restartGame() {
     if (this.isCelebrating) return;
+    this.cancelKeyDrag();
     if (this.isAnimating) {
       this.restartRequested = true;
       return;
@@ -2030,6 +2069,7 @@ class NeverHaveIEverApp {
 
   reshuffleGame() {
     if (this.isCelebrating) return;
+    this.cancelKeyDrag();
     if (this.isAnimating) {
       // Wait for the card to land, then shuffle (the juggle), not just swap the deck
       this.restartRequested = true;
@@ -2069,6 +2109,7 @@ class NeverHaveIEverApp {
   goHome() {
     if (this.isCelebrating) return;
     if (this.modeModal.classList.contains('active')) return;
+    this.cancelKeyDrag();
     this.fadeTransition(() => {
       this.openModeSelect();
     });
@@ -2951,7 +2992,7 @@ class NeverHaveIEverApp {
     this.stackContainer.querySelectorAll('.game-card.next').forEach(card => card.remove());
 
     if (this.activeCard) {
-      this.activeCard.className = 'game-card next face-down';
+      this.activeCard.className = `game-card next face-down ${this.wmSideOf(this.activeCard)}`;
       this.activeCard.style.transform = 'scale(0.985) translateY(-5px)';
     }
 
@@ -3030,6 +3071,104 @@ class NeverHaveIEverApp {
     arrow.classList.remove('keyboard-pop');
     void arrow.offsetWidth;
     arrow.classList.add('keyboard-pop');
+  }
+
+  // Classic keys: a key press replays the drag itself. The card swings toward the chosen edge
+  // while the category emoji peeks and moves behind it, exactly as in a finger drag — same
+  // transforms, same ghost code path — and then the drag "releases" into the normal swipe.
+  swipeLikeKeyDrag(direction) {
+    this.resetIdleHint();
+    sounds.init();
+    if (this.isCelebrating) return;
+    // The keys must never go dead while the previous card flies or the next one reveals:
+    // keep the press and fire it the moment the deck is free again
+    if (this.isAnimating || this.keyDragActive) {
+      this.pendingSwipeDirection = direction;
+      return;
+    }
+    const card = this.activeCard;
+    if (!card) return;
+    // Level-up and intro cards have no category peek: answer them the plain way
+    if (this.gameMode !== 'classic' || card.dataset.cardType === 'level-up' || card.classList.contains('intro-card')) {
+      this.handleTargetTap(direction);
+      return;
+    }
+
+    // The same room-to-the-edge measurement a real drag takes when the finger lands
+    const arenaRect = document.querySelector('.game-arena')?.getBoundingClientRect();
+    const restBox = card.getBoundingClientRect();
+    const restGaps = arenaRect ? {
+      left: restBox.left - arenaRect.left,
+      right: arenaRect.right - restBox.right,
+      top: restBox.top - arenaRect.top,
+      bottom: arenaRect.bottom - restBox.bottom
+    } : null;
+
+    const unit = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[direction];
+    const vertical = direction === 'top' || direction === 'bottom';
+    const threshold = this.getSwipeThreshold();
+    // The card ends the replay completely outside the arena
+    const edgeRoom = restGaps?.[direction] ?? threshold * 2.5;
+    const cardSpan = vertical ? card.offsetHeight : card.offsetWidth;
+    const travel = edgeRoom + cardSpan * 1.1;
+    const duration = 220;
+    const start = performance.now();
+    let vibrated = false;
+    this.keyDragActive = true;
+    // Like grabbing the card with a finger: no transition, so the replay tracks frame by frame
+    card.style.transition = 'none';
+
+    const step = (now) => {
+      if (!this.keyDragActive) return; // a restart or home interrupted the replay
+      const t = Math.min(1, (now - start) / duration);
+      // Accelerating fling: the card is at full speed when the replay hands it to the
+      // exit, so it flies on without a visible stop at the arena edge
+      const eased = t * t;
+      const dx = unit[0] * travel * eased;
+      const dy = unit[1] * travel * eased;
+      // The very transform a finger drag puts on the card
+      const rotation = Math.max(-25, Math.min(25, dx * 0.08));
+      const tiltY = Math.max(-8, Math.min(8, dx * 0.05));
+      const tiltX = Math.max(-6, Math.min(6, dy * 0.05));
+      const skew = Math.max(-3, Math.min(3, dx * 0.02));
+      card.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rotation}deg) rotateX(${tiltX}deg) rotateY(${tiltY}deg) skewX(${skew}deg)`;
+
+      // The emoji peek is driven by the exact code path a finger drag uses
+      this.updateDragGhost(direction, card, dx, dy, restGaps);
+      this.updateDirectionHighlight(direction, Math.hypot(dx, dy), card);
+
+      if (!vibrated && Math.hypot(dx, dy) >= threshold) {
+        vibrated = true;
+        if ('vibrate' in navigator) {
+          try { navigator.vibrate(12); } catch (err) {}
+        }
+      }
+
+      if (t < 1) {
+        this.keyDragFrame = requestAnimationFrame(step);
+        return;
+      }
+      this.keyDragActive = false;
+      this.keyDragFrame = 0;
+      // Release, exactly like lifting the finger after a committed drag
+      this.hideDragGhost();
+      if (this.activeCard === card && !this.isCelebrating) {
+        this.executeSwipe(direction);
+      }
+    };
+    this.keyDragFrame = requestAnimationFrame(step);
+  }
+
+  // Stop a key drag replay mid-flight (restart, going home): put the card back where it rests
+  cancelKeyDrag() {
+    if (this.keyDragFrame) cancelAnimationFrame(this.keyDragFrame);
+    this.keyDragFrame = 0;
+    this.pendingSwipeDirection = null;
+    if (this.keyDragActive) {
+      this.keyDragActive = false;
+      this.hideDragGhost();
+      if (this.activeCard) this.resetCardPosition(this.activeCard);
+    }
   }
 
   // Customise pop-up transition: the current card flips away from the deck while the
@@ -3364,7 +3503,7 @@ class NeverHaveIEverApp {
       const dirs = ['top', 'left', 'right', 'bottom'];
       const direction = dirs[Math.floor(Math.random() * dirs.length)];
       this.popKeyboardTargetArrow(direction);
-      this.handleTargetTap(direction);
+      this.swipeLikeKeyDrag(direction);
     });
     // The Indeed pill used to live in the bottom bar; it now lives on the card itself
 
@@ -3866,30 +4005,32 @@ class NeverHaveIEverApp {
         case 'ArrowUp':
           e.preventDefault();
           this.popKeyboardTargetArrow('top');
-          this.handleTargetTap('top');
+          this.swipeLikeKeyDrag('top');
           break;
         case 'ArrowLeft':
           e.preventDefault();
           this.popKeyboardTargetArrow('left');
-          this.handleTargetTap('left');
+          this.swipeLikeKeyDrag('left');
           break;
         case 'ArrowRight':
           e.preventDefault();
           this.popKeyboardTargetArrow('right');
-          this.handleTargetTap('right');
+          this.swipeLikeKeyDrag('right');
           break;
         case 'ArrowDown':
           e.preventDefault();
           this.popKeyboardTargetArrow('bottom');
-          this.handleTargetTap('bottom');
+          this.swipeLikeKeyDrag('bottom');
           break;
         case ' ':
           e.preventDefault();
           if (this.activeCard?.dataset.cardType === 'level-up') break;
-          const dirs = ['top', 'left', 'right', 'bottom'];
-          const direction = dirs[Math.floor(Math.random() * dirs.length)];
-          this.popKeyboardTargetArrow(direction);
-          this.handleTargetTap(direction);
+          {
+            const dirs = ['top', 'left', 'right', 'bottom'];
+            const direction = dirs[Math.floor(Math.random() * dirs.length)];
+            this.popKeyboardTargetArrow(direction);
+            this.swipeLikeKeyDrag(direction);
+          }
           break;
         case 'Enter':
           e.preventDefault();

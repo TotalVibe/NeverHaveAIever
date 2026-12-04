@@ -34,7 +34,7 @@
   border-radius: var(--radius-card);
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.2, 0.85, 0.25, 1);
+  transition: transform 0.4s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 
 /* Face-down rotation showing reverse */
@@ -198,6 +198,115 @@ body.entry-instant .game-card.card-entering {
   to { --level-up-edge-angle: 360deg; }
 }
 
+/* ===== Level-up glitch noise (adapted from the manz.dev RGB-split sticker) =====
+   The card face carries a faint pink/cyan fringe and jitters in short bursts, while two
+   dim copies of the face (cloned in app.js) flick thin slices of themselves out of
+   register — magenta above, cyan below. */
+
+.level-up-card .card-front {
+  animation: level-up-glitch-jitter 2.4s infinite;
+}
+
+/* The prompt's fixed text must not glitch: the header (Next level) and the hint (NO/YES)
+   run the same jitter negated, so they hold still inside the shaking face */
+
+.level-up-card .card-header,
+.level-up-card .card-hint {
+  animation: level-up-glitch-jitter-undo 2.4s infinite;
+}
+
+.level-up-card .glitch-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  margin: 0;
+  opacity: 0.45;
+  pointer-events: none;
+  /* The slices never paint over the fixed text strips at the top and bottom */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 15%, #000 24%, #000 78%, transparent 88%);
+  mask-image: linear-gradient(180deg, transparent 0 15%, #000 24%, #000 78%, transparent 88%);
+}
+
+.level-up-card .glitch-ghost-top {
+  left: 3px;
+  filter: drop-shadow(2px 0 rgba(255, 0, 193, 0.55));
+  animation: glitch-top 0.3s infinite;
+}
+
+.level-up-card .glitch-ghost-bottom {
+  left: -3px;
+  filter: drop-shadow(-2px 0 rgba(0, 244, 255, 0.55));
+  animation: glitch-bottom 0.3s infinite;
+}
+
+/* The unhinged card runs hot: red against white instead of magenta against cyan */
+
+.level-up-card-unhinged .glitch-ghost-top {
+  filter: drop-shadow(2px 0 rgba(255, 40, 70, 0.65));
+}
+
+.level-up-card-unhinged .glitch-ghost-bottom {
+  filter: drop-shadow(-2px 0 rgba(255, 255, 255, 0.4));
+}
+
+/* The face jolts for a beat, then rests — constant shaking makes the prompt hard to read */
+
+@keyframes level-up-glitch-jitter {
+  0%, 80%, 100% { transform: translate(0, 0); }
+  82% { transform: translate(-2px, 1px); }
+  84% { transform: translate(2px, -1px); }
+  86% { transform: translate(-1px, 2px); }
+  88% { transform: translate(1px, -1px); }
+  90% { transform: translate(-2px, -1px); }
+  92% { transform: translate(0, 0); }
+}
+
+/* Exact mirror of the face's jitter: parent + child translations cancel, so the text
+   holds still while everything around it shakes */
+
+@keyframes level-up-glitch-jitter-undo {
+  0%, 80%, 100% { transform: translate(0, 0); }
+  82% { transform: translate(2px, -1px); }
+  84% { transform: translate(-2px, 1px); }
+  86% { transform: translate(1px, -2px); }
+  88% { transform: translate(-1px, 1px); }
+  90% { transform: translate(2px, 1px); }
+  92% { transform: translate(0, 0); }
+}
+
+@keyframes glitch-top {
+  0%, 100% {
+    clip-path: polygon(0 0, 100% 0, 100% 25%, 0 25%);
+    transform: translate(1px, 1px);
+  }
+  50% {
+    clip-path: polygon(0 50%, 100% 50%, 100% 75%, 0 75%);
+    transform: translate(-1px, -1px);
+  }
+}
+
+@keyframes glitch-bottom {
+  0%, 100% {
+    clip-path: polygon(0 50%, 100% 50%, 100% 75%, 0 75%);
+    transform: translate(-1px, -1px);
+  }
+  50% {
+    clip-path: polygon(0 75%, 100% 75%, 100% 100%, 0 100%);
+    transform: translate(1px, 1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up-card .card-front,
+  .level-up-card .card-header,
+  .level-up-card .card-hint {
+    animation: none;
+  }
+  .level-up-card .glitch-ghost {
+    display: none;
+  }
+}
+
 /* Next-level border stays hidden for the first second, while the card settles in */
 
 .game-card.level-up-card::after {
@@ -255,13 +364,17 @@ body.entry-instant .game-card.card-entering {
 }
 
 .game-card.current.level-up-card:not(.face-down) .level-up-choice-hint span:last-child {
-  animation: level-up-choice-right 18s ease-in-out 3s infinite;
+  animation: level-up-choice-right 3.4s ease-in-out 1.6s infinite;
 }
 
+/* A gentle recurring nudge toward YES: slide out and back, with a small pulse while it points */
+
 @keyframes level-up-choice-right {
-  0%, 100% { transform: translateX(0); }
-  4% { transform: translateX(3px); }
-  8% { transform: translateX(0); }
+  0%, 16%, 100% { transform: translateX(0); }
+  6% { transform: translateX(5px); }
+  11% { transform: translateX(2px); }
+  40% { opacity: 0.85; }
+  60% { opacity: 1; }
 }
 
 @keyframes level-up-anticipation {
@@ -350,56 +463,6 @@ body.entry-instant .game-card.card-entering {
   background: radial-gradient(circle at 50% 10%, var(--active-card-color, #ff2d75), transparent 70%);
   pointer-events: none;
   transition: background 0.4s ease;
-}
-
-/* Direction Stamps on Front Face */
-
-.swipe-stamp {
-  position: absolute;
-  top: 76%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.85);
-  padding: clamp(6px, 1.5vh, 20px) clamp(12px, 3.4cqi, 44px);
-  border-radius: clamp(16px, 4.6cqi, 44px);
-  font-size: clamp(1.05rem, 6cqi, 2.4rem);
-  font-weight: 900;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  border: clamp(3.5px, 0.66vmin, 14px) solid currentColor;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 20;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: opacity 0.12s linear, transform 0.15s ease;
-  white-space: nowrap;
-}
-
-.swipe-stamp.stamp-top {
-  color: var(--color-spicy);
-  background: rgba(255, 45, 117, 0.22);
-  box-shadow: 0 0 35px var(--color-spicy-glow);
-}
-
-.swipe-stamp.stamp-left {
-  color: var(--color-cringe);
-  background: rgba(255, 146, 43, 0.22);
-  box-shadow: 0 0 35px var(--color-cringe-glow);
-}
-
-.swipe-stamp.stamp-right {
-  color: var(--color-party);
-  background: rgba(32, 201, 151, 0.22);
-  box-shadow: 0 0 35px var(--color-party-glow);
-}
-
-.swipe-stamp.stamp-bottom {
-  /* Only this one rides high, above NEVER HAVE I EVER: a card dragged down would otherwise
-     carry it under the keys at the bottom */
-  top: 26%;
-  color: var(--color-wholesome);
-  background: rgba(116, 143, 252, 0.22);
-  box-shadow: 0 0 35px var(--color-wholesome-glow);
 }
 
 .cheers-overlay {
@@ -787,11 +850,12 @@ body.mode-shot-dare .game-card.shot-card-back::after {
 
 body.mode-shot-dare .game-card.shot-sentence-card .shot-border-ring {
   border-radius: var(--radius-card);
-  padding: clamp(4px, 0.6vmin, 9px);
+  padding: clamp(5px, 0.75vmin, 11px);
   mix-blend-mode: overlay;
   background: conic-gradient(
     from -45deg,
-    hsl(var(--shot-card-hue) 100% 55%) var(--shot-p),
+    hsl(var(--shot-card-hue) 100% 55%) 0deg,
+    hsl(calc(var(--shot-card-hue) + 14) 100% 55%) var(--shot-p),
     transparent 0
   );
 }
@@ -879,6 +943,17 @@ body.mode-shot-dare .game-card.shot-sentence-card .shot-border-ring {
 
 .drag-ghost-emoji.on {
   opacity: 0.82;
+}
+
+/* Peek entrance: the emoji fades in from 0 to its resting opacity quickly, but not
+   instantly — a first paint would otherwise snap the gigantic artwork in at full strength */
+
+@keyframes ghost-emoji-enter {
+  from { opacity: 0; }
+}
+
+.drag-ghost-emoji.ghost-emoji-enter {
+  animation: ghost-emoji-enter 0.55s ease-out;
 }
 
 
